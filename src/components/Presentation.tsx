@@ -47,26 +47,28 @@ export function Presentation() {
         </div>
       )}
 
-      <div className="absolute top-4 start-4 flex items-center gap-3 rounded-2xl bg-black/55 px-4 py-2 backdrop-blur-md">
-        <BrandMark size={40} />
-        <div className="leading-tight">
-          <div className="text-base font-semibold text-fg">Cevital Distribution Simulator</div>
-          <div className="text-sm text-muted">Guided presentation · isolated session · educational simulation</div>
+      <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-col gap-2 md:inset-x-4 md:top-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex min-w-0 items-center gap-2.5 rounded-2xl bg-black/55 px-3 py-2 backdrop-blur-md md:gap-3 md:px-4">
+          <BrandMark size={36} className="md:size-10" />
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-sm font-semibold text-fg md:text-base">Cevital Distribution Simulator</div>
+            <div className="truncate text-xs text-muted md:text-sm">Guided presentation · isolated session · educational simulation</div>
+          </div>
         </div>
-      </div>
-      <div className="pointer-events-auto absolute top-4 end-4 flex gap-2">
-        <LangToggle className="h-10" />
-        <Button variant="secondary" onClick={toggleFullscreen}>
-          {full ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />} {full ? 'Exit fullscreen' : 'Fullscreen'}
-        </Button>
-        <Button variant="secondary" onClick={() => set({ presentation: false })}>
-          <SignOut size={16} /> Exit presentation
-        </Button>
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 md:shrink-0 md:gap-2">
+          <LangToggle className="h-9 md:h-10" />
+          <Button size="sm" variant="secondary" className="md:h-10 md:px-4 md:text-sm" onClick={toggleFullscreen}>
+            {full ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />} {full ? 'Exit fullscreen' : 'Fullscreen'}
+          </Button>
+          <Button size="sm" variant="secondary" className="md:h-10 md:px-4 md:text-sm" onClick={() => set({ presentation: false })}>
+            <SignOut size={16} /> Exit presentation
+          </Button>
+        </div>
       </div>
 
       {p.active && <SceneOverlay id={scene.id} />}
 
-      <section className="glass pointer-events-auto absolute bottom-4 left-1/2 w-[min(68rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-2xl p-4" aria-live="polite" aria-label="Presentation">
+      <section className="glass pointer-events-auto scroll-thin absolute bottom-2 left-1/2 max-h-[48vh] w-[min(68rem,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto rounded-2xl p-3 md:bottom-4 md:max-h-none md:w-[min(68rem,calc(100%-1.5rem))] md:overflow-visible md:p-4" aria-live="polite" aria-label="Presentation">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">
             <div className="flex items-center gap-3 text-sm text-muted">

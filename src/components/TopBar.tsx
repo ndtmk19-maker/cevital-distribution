@@ -89,7 +89,7 @@ export function TopBar() {
         <IconButton label="Sources and data health" className="max-sm:!hidden" onClick={() => set({ modal: 'sources' })}>
           <BookOpenText size={18} />
         </IconButton>
-        <IconButton label="Presentation mode (P)" className="max-sm:!hidden" onClick={() => set({ presentation: true })}>
+        <IconButton label="Presentation mode (P)" onClick={() => set({ presentation: true })}>
           <Presentation size={18} />
         </IconButton>
         <IconButton label={full ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={toggleFullscreen}>

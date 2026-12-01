@@ -138,8 +138,8 @@ export function WmsWorkspace() {
           ))}
         </nav>
 
-        <div className="flex flex-col gap-2 min-h-0">
-          <div className="relative h-[22rem] overflow-hidden rounded-xl border border-white/5 bg-black md:h-auto md:min-h-[22rem] md:flex-1">
+        <div className="flex flex-col gap-2 lg:min-h-0">
+          <div className="relative h-[22rem] min-h-[22rem] shrink-0 overflow-hidden rounded-xl border border-white/5 bg-black md:h-auto md:flex-1 md:shrink">
             <div ref={host} className="absolute inset-0" aria-label={`3D digital twin of ${site.name}`} role="img" />
             {!webgl && <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">WebGL is unavailable, so the 3D warehouse cannot be shown. All WMS lists keep working.</div>}
             <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-2">

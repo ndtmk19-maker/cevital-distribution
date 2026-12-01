@@ -1,0 +1,11 @@
+{
+  "description": "Explore Cevital’s Algerian logistics network, inspect verified locations, and simulate educational delivery routes for clear, engaging university presentations.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  },
+  "title": "Cevital Distribution Simulator"
+}

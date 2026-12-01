@@ -1,0 +1,7 @@
+# Binary assets (stored directly in Git without LFS for Vercel compatibility)
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.ico -text
+*.pdf -text
+*.glb -text

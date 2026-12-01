@@ -66,7 +66,7 @@ class GlobeController {
       fullscreenButton: false,
       infoBox: false,
       selectionIndicator: false,
-      msaaSamples: 4,
+      msaaSamples: window.matchMedia('(max-width: 767px)').matches ? 1 : 4,
       showRenderLoopErrors: false,
     })
     this.viewer = viewer
@@ -75,7 +75,7 @@ class GlobeController {
     scene.globe.enableLighting = false
     scene.globe.showGroundAtmosphere = true
     scene.globe.depthTestAgainstTerrain = false
-    scene.fog.enabled = true
+    scene.fog.enabled = !window.matchMedia('(max-width: 767px)').matches
     // The sun and moon add nothing without lighting, and the sun shader fails on some software GPUs.
     if (scene.sun) scene.sun.show = false
     if (scene.moon) scene.moon.show = false
@@ -163,8 +163,9 @@ class GlobeController {
     if (!viewer) return { phase: 'booting', render: 'offline', terrain: 'ellipsoid' }
     const token = ++this.renderToken
     const scene = viewer.scene
-    viewer.resolutionScale = settings.highQuality ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
-    scene.globe.maximumScreenSpaceError = settings.highQuality ? 1.5 : 2.5
+    const mobile = window.matchMedia('(max-width: 767px)').matches
+    viewer.resolutionScale = mobile ? 0.85 : settings.highQuality ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
+    scene.globe.maximumScreenSpaceError = mobile ? 3.5 : settings.highQuality ? 1.5 : 2.5
 
     // Clear previous mode
     if (this.tileset) {

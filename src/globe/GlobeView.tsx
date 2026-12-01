@@ -37,7 +37,7 @@ export function selectFromPick(id: string | null) {
 }
 
 /** Workspaces that cover the globe completely; Cesium rendering pauses there. */
-const FULLSCREEN = ['erp', 'wms', 'analytics']
+const FULLSCREEN = ['erp', 'wms', 'analytics', 'customs']
 
 export function GlobeView() {
   const container = useRef<HTMLDivElement>(null)

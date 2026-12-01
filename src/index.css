@@ -68,6 +68,13 @@
     border: 1px solid rgb(255 255 255 / 0.08);
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.45);
   }
+  @media (max-width: 767px) {
+    .glass {
+      background: rgb(24 24 24 / 0.94);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
   .scroll-thin {
     scrollbar-width: thin;
     scrollbar-color: #3a3a3a transparent;

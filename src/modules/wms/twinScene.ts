@@ -168,9 +168,10 @@ export class TwinScene {
   }
 
   constructor(private container: HTMLElement) {
+    const mobile = window.matchMedia('(max-width: 767px)').matches
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
-    this.renderer.shadowMap.enabled = true
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.75))
+    this.renderer.shadowMap.enabled = !mobile
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.05

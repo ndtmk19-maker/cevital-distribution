@@ -52,7 +52,7 @@ export function TopBar() {
   const set = useApp((s) => s.set)
   const full = useFullscreen()
   return (
-    <header className="glass pointer-events-auto flex h-14 items-center gap-3 rounded-2xl px-3">
+    <header className="glass pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl px-2.5 py-2 md:h-14 md:flex-nowrap md:gap-3 md:px-3 md:py-0">
       <div className="flex shrink-0 items-center gap-3 pe-1">
         <BrandMark size={36} />
         <div className="hidden leading-tight md:block">
@@ -60,7 +60,7 @@ export function TopBar() {
           <div className="text-xs text-faint">Digital twin · educational simulation</div>
         </div>
       </div>
-      <nav aria-label="Modules" className="scroll-thin flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <nav aria-label="Modules" className="scroll-thin order-last flex w-full min-w-0 items-center gap-1 overflow-x-auto border-t border-white/5 pt-1.5 md:order-none md:w-auto md:flex-1 md:border-t-0 md:pt-0">
         {MODULES.map((m) => (
           <button
             key={m.id}
@@ -69,27 +69,27 @@ export function TopBar() {
             aria-current={workspace === m.id ? 'page' : undefined}
             title={`${m.label}: ${m.hint}`}
             className={cx(
-              'inline-flex shrink-0 items-center gap-2 rounded-lg px-2 py-1 sm:px-3 text-sm font-semibold transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] sm:gap-2 sm:px-3 sm:text-sm',
               workspace === m.id ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-white/5 hover:text-fg',
             )}
           >
             {m.icon}
-            <span className="hidden sm:inline">{m.short}</span>
+            <span>{m.short}</span>
           </button>
         ))}
       </nav>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="ms-auto flex shrink-0 items-center gap-1 md:ms-0">
         <LangToggle className="me-1" />
         <IconButton label="Trace a shipment" onClick={() => set({ trace: '' })}>
           <TreeStructure size={18} />
         </IconButton>
-        <IconButton label="Sourced statistics" className="hidden sm:inline-flex" onClick={() => set({ modal: 'stats' })}>
+        <IconButton label="Sourced statistics" className="max-sm:!hidden" onClick={() => set({ modal: 'stats' })}>
           <ChartBar size={18} />
         </IconButton>
-        <IconButton label="Sources and data health" className="hidden sm:inline-flex" onClick={() => set({ modal: 'sources' })}>
+        <IconButton label="Sources and data health" className="max-sm:!hidden" onClick={() => set({ modal: 'sources' })}>
           <BookOpenText size={18} />
         </IconButton>
-        <IconButton label="Presentation mode (P)" className="hidden sm:inline-flex" onClick={() => set({ presentation: true })}>
+        <IconButton label="Presentation mode (P)" className="max-sm:!hidden" onClick={() => set({ presentation: true })}>
           <Presentation size={18} />
         </IconButton>
         <IconButton label={full ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={toggleFullscreen}>

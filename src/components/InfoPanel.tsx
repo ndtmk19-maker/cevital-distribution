@@ -21,7 +21,7 @@ export function InfoPanel() {
   const select = useApp((s) => s.select)
   if (!selection) return null
   return (
-    <aside className="glass pointer-events-auto flex max-h-full w-[24rem] flex-col overflow-hidden rounded-2xl rise-in" aria-label="Information panel">
+    <aside className="glass pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-2xl rise-in md:w-[24rem]" aria-label="Information panel">
       <div className="flex justify-end px-2 pt-2">
         <IconButton label="Close panel (Esc)" onClick={() => select(null)}>
           <X size={16} />

@@ -149,7 +149,7 @@ export function PowerBiWorkspace() {
           </div>
         </div>
         {/* Action bar */}
-        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-[#E1DFDD] bg-white px-2 text-[13px]" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="scroll-thin flex min-h-10 shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-[#E1DFDD] bg-white px-2 text-[13px] [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_label]:shrink-0 [&_label]:whitespace-nowrap" onPointerDown={(e) => e.stopPropagation()}>
           <Menu label="File" open={menu === 'file'} onToggle={() => setMenu(menu === 'file' ? null : 'file')}>
             <MenuItem icon={<Printer size={14} />} onClick={() => printPage(canvas.current, current.label)}>Print or save page as PDF</MenuItem>
             <MenuItem icon={<DownloadSimple size={14} />} onClick={exportAll}>Download report data (CSV)</MenuItem>

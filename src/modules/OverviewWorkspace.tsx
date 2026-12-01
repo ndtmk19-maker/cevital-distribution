@@ -32,13 +32,13 @@ export function OverviewWorkspace() {
   const events = m.events.filter((e) => filter === 'all' || e.system === filter).slice(0, 40)
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 lg:flex-row lg:justify-between">
-      <section className="glass pointer-events-auto scroll-thin flex max-h-full min-h-0 w-full flex-col gap-3 overflow-y-auto rounded-2xl p-3 lg:w-[27rem]" aria-label="Control center">
+    <div className="scroll-thin flex h-full min-h-0 flex-col gap-3 max-lg:overflow-y-auto lg:flex-row lg:justify-between">
+      <section className="glass pointer-events-auto scroll-thin flex min-h-0 w-full shrink-0 flex-col gap-3 rounded-2xl p-3 lg:max-h-full lg:shrink lg:overflow-y-auto lg:w-[27rem]" aria-label="Control center">
         <div>
           <div className="text-xs text-faint">Central logistics control center</div>
           <h1 className="text-xl font-semibold text-fg">National network, live</h1>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Kpi label="Orders in progress" value={erp.active} onClick={() => set({ workspace: 'erp', erpView: 'orders' })} />
           <Kpi label="Delivered" value={erp.completed} tone="#46B565" onClick={() => set({ workspace: 'analytics' })} />
           <Kpi label="On time" value={erp.otif === null ? 'n/a' : `${Math.round(erp.otif * 100)}%`} />
@@ -96,7 +96,7 @@ export function OverviewWorkspace() {
         <SimNotice />
       </section>
 
-      <aside className="glass pointer-events-auto flex max-h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl lg:w-[24rem]" aria-label="Live event stream">
+      <aside className="glass pointer-events-auto flex min-h-[18rem] w-full shrink-0 flex-col overflow-hidden rounded-2xl lg:max-h-full lg:min-h-0 lg:shrink lg:w-[24rem]" aria-label="Live event stream">
         <div className="flex items-center justify-between gap-2 p-3">
           <h2 className="text-sm font-semibold text-fg">Live event stream</h2>
           <div className="flex gap-1">

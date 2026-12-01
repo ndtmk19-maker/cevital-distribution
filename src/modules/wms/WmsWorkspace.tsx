@@ -77,7 +77,7 @@ export function WmsWorkspace() {
   const tipBin = tip ? m.bins.find((b) => b.id === tip.id) : null
 
   return (
-    <div className="pointer-events-auto flex h-full min-h-0 flex-col gap-3 overflow-hidden rounded-2xl border border-white/5 bg-surface-1 p-3">
+    <div className="pointer-events-auto scroll-thin flex h-full min-h-0 flex-col gap-3 max-lg:overflow-y-auto rounded-2xl border border-white/5 bg-surface-1 p-3 lg:overflow-hidden">
       <div className="flex flex-wrap items-center gap-2">
         <div className="me-2">
           <div className="text-xs text-faint">WMS · Warehouse monitor</div>
@@ -111,7 +111,7 @@ export function WmsWorkspace() {
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 md:grid-cols-5 xl:grid-cols-9">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
         <Kpi label="Modelled capacity" value={k.capacity} sub="pallet positions" />
         <Kpi label="Occupied" value={k.occupied} sub={`${k.reserved} reserved for picks`} />
         <Kpi label="Available" value={k.free} sub={`${k.incoming} awaiting putaway`} />

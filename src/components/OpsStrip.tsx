@@ -25,7 +25,7 @@ export function OpsStrip() {
   const atSea = m.voyages.filter((v) => v.status === 'at-sea').length
   const awaiting = simState === 'awaiting'
   return (
-    <div className="glass pointer-events-auto flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-3 py-1">
+    <div className="glass pointer-events-auto flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl px-2.5 py-1.5 md:gap-x-4 md:gap-y-1 md:px-3 md:py-1">
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -87,7 +87,7 @@ function ToggleChip({ on, onClick, icon, label, hint }: { on: boolean; onClick: 
       title={hint}
       onClick={onClick}
       className={cx(
-        'inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-sm font-medium transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]',
+        'inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 text-xs font-medium transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] sm:text-sm',
         on ? 'border-accent/40 bg-accent/10 text-accent' : 'border-white/10 text-muted hover:text-fg',
       )}
     >

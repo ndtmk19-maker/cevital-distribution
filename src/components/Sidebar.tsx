@@ -53,7 +53,7 @@ export function Sidebar() {
   const current = NAV.find((n) => n.id === section)!
 
   return (
-    <aside className="glass pointer-events-auto flex h-full w-[22rem] overflow-hidden rounded-2xl" aria-label="Geographical navigation">
+    <aside className="glass pointer-events-auto flex min-h-0 w-full flex-1 overflow-hidden rounded-2xl md:h-full md:w-[22rem] md:flex-none" aria-label="Geographical navigation">
       <nav className="flex w-12 shrink-0 flex-col items-center gap-1 border-e border-white/5 py-2" aria-label="Sections">
         {NAV.map((n) => (
           <IconButton key={n.id} label={n.label} active={section === n.id} onClick={() => set({ section: n.id })} aria-current={section === n.id ? 'page' : undefined}>

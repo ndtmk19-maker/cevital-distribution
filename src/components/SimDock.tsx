@@ -26,9 +26,9 @@ export function SimDock() {
   }
 
   return (
-    <section className="glass pointer-events-auto w-full max-w-[56rem] rounded-2xl" aria-label="Simulation controls">
-      <div className="flex items-center gap-2 px-3 pt-2">
-        <div role="tablist" aria-label="Simulation mode" className="flex rounded-lg bg-white/5 p-0.5">
+    <section className="glass pointer-events-auto w-full max-w-[56rem] min-w-0 overflow-hidden rounded-2xl" aria-label="Simulation controls">
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
+        <div role="tablist" aria-label="Simulation mode" className="flex shrink-0 rounded-lg bg-white/5 p-0.5">
           {(['automatic', 'manual'] as const).map((t) => (
             <button
               key={t}
@@ -37,7 +37,7 @@ export function SimDock() {
               aria-selected={tab === t}
               onClick={() => switchTab(t)}
               className={cx(
-                'rounded-md px-3 py-1 text-sm font-semibold capitalize transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                'rounded-md px-2.5 py-1 text-xs font-semibold capitalize transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-3 sm:text-sm',
                 tab === t ? 'bg-surface-4 text-fg' : 'text-muted hover:text-fg',
               )}
             >
@@ -46,10 +46,10 @@ export function SimDock() {
           ))}
         </div>
         <StateDot state={state} />
-        <span className="font-mono text-sm text-fg tabular">{formatClock(clock)}</span>
+        <span className="font-mono text-xs whitespace-nowrap text-fg tabular sm:text-sm">{formatClock(clock)}</span>
         <span className="hidden text-xs text-faint md:inline">simulated clock</span>
-        <div className="ms-auto flex items-center gap-1">
-          <VerificationBadge status="simulation" className="hidden sm:inline-flex" />
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          <VerificationBadge status="simulation" className="max-sm:!hidden" />
           <IconButton label={showLog ? 'Hide event log' : 'Show event log'} active={showLog} onClick={() => setShowLog(!showLog)}>
             <ListBullets size={16} />
           </IconButton>

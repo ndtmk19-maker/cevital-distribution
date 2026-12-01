@@ -200,19 +200,21 @@ export default function App() {
         <div className="pointer-events-none absolute inset-2 z-20 flex flex-col gap-2 md:inset-3 md:gap-3">
           <TopBar />
           <OpsStrip />
-          <main id="main-controls" className="relative flex min-h-0 flex-1 gap-3">
+          <main id="main-controls" className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
             {workspace === 'network' && (
               <>
                 {sidebarOpen && <Sidebar />}
-                <div className="flex min-w-0 flex-1 flex-col items-center justify-between gap-3">
-                  <div className="flex w-full justify-end">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-end gap-3 md:justify-between">
+                  <div className="hidden w-full justify-end md:flex">
                     <MapControls />
                   </div>
                   <SimDock />
                 </div>
-                <div className="flex min-h-0 flex-col items-end">
-                  <InfoPanel />
-                </div>
+                {selection && (
+                  <div className="flex min-h-0 flex-col items-end max-md:absolute max-md:inset-0 max-md:z-30">
+                    <InfoPanel />
+                  </div>
+                )}
               </>
             )}
             {MAP_WORKSPACES.includes(workspace) && (

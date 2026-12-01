@@ -164,8 +164,8 @@ class GlobeController {
     const token = ++this.renderToken
     const scene = viewer.scene
     const mobile = window.matchMedia('(max-width: 767px)').matches
-    viewer.resolutionScale = mobile ? 0.85 : settings.highQuality ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
-    scene.globe.maximumScreenSpaceError = mobile ? 3.5 : settings.highQuality ? 1.5 : 2.5
+    viewer.resolutionScale = mobile ? Math.min(window.devicePixelRatio || 1, 1.25) : settings.highQuality ? Math.min(window.devicePixelRatio || 1, 1.5) : 1
+    scene.globe.maximumScreenSpaceError = mobile ? 2.0 : settings.highQuality ? 1.5 : 2.5
 
     // Clear previous mode
     if (this.tileset) {

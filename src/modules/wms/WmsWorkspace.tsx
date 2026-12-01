@@ -138,42 +138,45 @@ export function WmsWorkspace() {
           ))}
         </nav>
 
-        <div className="relative min-h-[22rem] overflow-hidden rounded-xl border border-white/5 bg-black">
-          <div ref={host} className="absolute inset-0" aria-label={`3D digital twin of ${site.name}`} role="img" />
-          {!webgl && <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">WebGL is unavailable, so the 3D warehouse cannot be shown. All WMS lists keep working.</div>}
-          <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-2">
-            <div className="glass pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl p-1">
-              {(['product', 'status', 'age'] as const).map((c) => (
-                <button key={c} type="button" aria-pressed={mode === c} onClick={() => setMode(c)} className={cx('rounded-lg px-2 py-1 text-xs capitalize', mode === c ? 'bg-white/15 text-fg' : 'text-muted hover:text-fg')}>
-                  {c === 'age' ? 'Stock age' : c}
-                </button>
-              ))}
-              <span className="mx-1 h-4 w-px bg-white/10" />
-              {(['overview', 'docks', 'aisle', ...(site.coldRacks ? ['cold'] : [])] as const).map((p) => (
-                <button key={p} type="button" onClick={() => scene.current?.preset(p as 'overview')} className="rounded-lg px-2 py-1 text-xs text-muted capitalize hover:text-fg">
-                  {p === 'cold' ? 'Cold room' : p}
-                </button>
-              ))}
-            </div>
-            <div className="glass pointer-events-auto flex gap-1 rounded-xl p-1">
-              {site.kind === 'production' && (
-                <Button size="sm" variant="secondary" onClick={() => { runProductionNow(); useApp.getState().toast('Production batch staged at receiving; forklifts will put it away.') }}>
-                  <Factory size={14} /> Production batch
+        <div className="flex flex-col gap-2 min-h-0">
+          <div className="relative h-[22rem] overflow-hidden rounded-xl border border-white/5 bg-black md:h-auto md:min-h-[22rem] md:flex-1">
+            <div ref={host} className="absolute inset-0" aria-label={`3D digital twin of ${site.name}`} role="img" />
+            {!webgl && <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">WebGL is unavailable, so the 3D warehouse cannot be shown. All WMS lists keep working.</div>}
+            <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-2">
+              <div className="glass pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl p-1">
+                {(['product', 'status', 'age'] as const).map((c) => (
+                  <button key={c} type="button" aria-pressed={mode === c} onClick={() => setMode(c)} className={cx('rounded-lg px-2 py-1 text-xs capitalize', mode === c ? 'bg-white/15 text-fg' : 'text-muted hover:text-fg')}>
+                    {c === 'age' ? 'Stock age' : c}
+                  </button>
+                ))}
+                <span className="mx-1 h-4 w-px bg-white/10" />
+                {(['overview', 'docks', 'aisle', ...(site.coldRacks ? ['cold'] : [])] as const).map((p) => (
+                  <button key={p} type="button" onClick={() => scene.current?.preset(p as 'overview')} className="rounded-lg px-2 py-1 text-xs text-muted capitalize hover:text-fg">
+                    {p === 'cold' ? 'Cold room' : p}
+                  </button>
+                ))}
+              </div>
+              <div className="glass pointer-events-auto flex gap-1 rounded-xl p-1">
+                {site.kind === 'production' && (
+                  <Button size="sm" variant="secondary" onClick={() => { runProductionNow(); useApp.getState().toast('Production batch staged at receiving; forklifts will put it away.') }}>
+                    <Factory size={14} /> Production batch
+                  </Button>
+                )}
+                <Button size="sm" variant="secondary" onClick={() => simulateOrder(site.id)}>
+                  <Plus size={14} /> Simulate order
                 </Button>
-              )}
-              <Button size="sm" variant="secondary" onClick={() => simulateOrder(site.id)}>
-                <Plus size={14} /> Simulate order
-              </Button>
+              </div>
             </div>
+            <Legend mode={mode} className="hidden md:flex md:absolute md:bottom-2 md:start-2 md:max-w-[calc(100%-1rem)]" />
+            {tip && tipBin && (
+              <div className="pointer-events-none absolute z-10 rounded-lg border border-white/10 bg-surface-1/95 px-3 py-2 text-xs shadow-xl" style={{ left: tip.x + 14, top: tip.y + 14 }}>
+                <div className="font-mono text-sm text-fg">{tipBin.id}</div>
+                <div className="text-muted">{tipBin.sku ? `${PRODUCT_BY_SKU[tipBin.sku].name} · ${tipBin.cases} cases` : 'Empty bin'}</div>
+                <div className="text-faint">{binStateLabel(tipBin)}</div>
+              </div>
+            )}
           </div>
-          <Legend mode={mode} />
-          {tip && tipBin && (
-            <div className="pointer-events-none absolute z-10 rounded-lg border border-white/10 bg-surface-1/95 px-3 py-2 text-xs shadow-xl" style={{ left: tip.x + 14, top: tip.y + 14 }}>
-              <div className="font-mono text-sm text-fg">{tipBin.id}</div>
-              <div className="text-muted">{tipBin.sku ? `${PRODUCT_BY_SKU[tipBin.sku].name} · ${tipBin.cases} cases` : 'Empty bin'}</div>
-              <div className="text-faint">{binStateLabel(tipBin)}</div>
-            </div>
-          )}
+          <Legend mode={mode} className="md:hidden" />
         </div>
 
         <aside className="scroll-thin flex min-h-0 flex-col gap-3 overflow-y-auto">
@@ -208,7 +211,7 @@ function binStateLabel(b: Bin) {
   return { free: 'Free', stored: 'Stored, available', reserved: `Reserved for ${b.ref}`, incoming: `Awaiting putaway (${b.ref})` }[b.state]
 }
 
-function Legend({ mode }: { mode: ColorMode }) {
+function Legend({ mode, className }: { mode: ColorMode; className?: string }) {
   const items =
     mode === 'status'
       ? [['#46B565', 'Available'], ['#E6B33C', 'Reserved for picking'], ['#4C8DFF', 'Awaiting putaway']]
@@ -216,7 +219,7 @@ function Legend({ mode }: { mode: ColorMode }) {
         ? [['#5FD47A', 'Received today'], ['#D9D45F', '1 day'], ['#D96A5F', '2 days or more']]
         : PRODUCTS.map((p) => [p.color, p.name])
   return (
-    <div className="glass absolute bottom-2 start-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-x-3 gap-y-1 rounded-xl px-3 py-2">
+    <div className={cx('glass flex flex-wrap gap-x-3 gap-y-1 rounded-xl px-3 py-2', className)}>
       {items.map(([c, l]) => (
         <span key={l} className="inline-flex items-center gap-1 text-xs text-muted">
           <span className="size-2.5 rounded-sm" style={{ background: c }} />

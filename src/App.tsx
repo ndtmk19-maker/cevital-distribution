@@ -1,4 +1,5 @@
-import { Fragment, useEffect } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { ListBullets, MapTrifold } from '@phosphor-icons/react'
 import { useLang } from './i18n'
 import { InfoPanel } from './components/InfoPanel'
 import { Intro } from './components/Intro'
@@ -53,6 +54,11 @@ export default function App() {
   const opsReady = useOps((s) => s.ready)
   const lang = useLang((s) => s.lang)
   const trace = useApp((s) => s.trace)
+  const [mobileMapOnly, setMobileMapOnly] = useState(false)
+
+  useEffect(() => {
+    setMobileMapOnly(false)
+  }, [workspace])
 
   // Shared operational data (ERP, WMS, TMS, maritime) on the existing simulation clock.
   useEffect(() => {
@@ -203,12 +209,14 @@ export default function App() {
           <main id="main-controls" className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:flex-row md:gap-3">
             {workspace === 'network' && (
               <>
-                {sidebarOpen && <Sidebar />}
+                {sidebarOpen && <div className={mobileMapOnly ? 'hidden lg:contents' : 'contents'}><Sidebar /></div>}
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-end gap-3 md:justify-between">
-                  <div className="hidden w-full justify-end md:flex">
+                  <div className={`w-full justify-end ${mobileMapOnly ? 'flex' : 'hidden md:flex'}`}>
                     <MapControls />
                   </div>
-                  <SimDock />
+                  <div className={`w-full flex justify-center ${mobileMapOnly ? 'hidden lg:flex' : 'flex'}`}>
+                    <SimDock />
+                  </div>
                 </div>
                 {selection && (
                   <div className="flex min-h-0 flex-col items-end max-md:absolute max-md:inset-0 max-md:z-30">
@@ -219,15 +227,31 @@ export default function App() {
             )}
             {MAP_WORKSPACES.includes(workspace) && (
               <div className="relative min-h-0 min-w-0 flex-1">
-                {workspace === 'overview' && opsReady && <OverviewWorkspace />}
-                {workspace === 'tms' && opsReady && <TmsWorkspace />}
-                {workspace === 'maritime' && opsReady && <MaritimeWorkspace />}
-                {workspace === 'numilog' && opsReady && <NumilogWorkspace />}
-                <div className={`pointer-events-none absolute top-0 end-0 hidden max-h-full flex-row-reverse items-start gap-3 lg:flex ${rightPane ? 'lg:end-[25.75rem]' : ''}`}>
+                <div className={mobileMapOnly ? 'hidden lg:contents' : 'contents'}>
+                  {workspace === 'overview' && opsReady && <OverviewWorkspace />}
+                  {workspace === 'tms' && opsReady && <TmsWorkspace />}
+                  {workspace === 'maritime' && opsReady && <MaritimeWorkspace />}
+                  {workspace === 'numilog' && opsReady && <NumilogWorkspace />}
+                </div>
+                <div className={`pointer-events-none absolute top-0 end-0 max-h-full flex-row-reverse items-start gap-3 ${mobileMapOnly ? 'flex' : 'hidden lg:flex'} ${rightPane ? 'lg:end-[25.75rem]' : ''}`}>
                   <MapControls />
-                  {showInfo && <InfoPanel />}
+                  {showInfo && (
+                    <div className="max-lg:fixed max-lg:inset-2 max-lg:z-30 lg:contents">
+                      <InfoPanel />
+                    </div>
+                  )}
                 </div>
               </div>
+            )}
+            {(workspace === 'network' || MAP_WORKSPACES.includes(workspace)) && (
+              <button
+                type="button"
+                onClick={() => setMobileMapOnly((v) => !v)}
+                className="glass pointer-events-auto fixed bottom-3 end-3 z-30 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-surface-1/90 px-4 py-2.5 text-sm font-semibold text-fg shadow-lg transition active:scale-[0.97] lg:hidden"
+              >
+                {mobileMapOnly ? <ListBullets size={16} className="text-accent" /> : <MapTrifold size={16} className="text-accent" />}
+                {mobileMapOnly ? 'Show panels' : 'View map'}
+              </button>
             )}
             {FULL_WORKSPACES.includes(workspace) && (
               <div className="min-h-0 min-w-0 flex-1">

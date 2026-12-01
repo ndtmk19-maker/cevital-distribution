@@ -86,6 +86,8 @@ export const FR: Record<string, string> = {
   'Reset': 'Réinitialiser',
   'Keep': 'Conserver',
   'Close': 'Fermer',
+  'View map': 'Voir la carte',
+  'Show panels': 'Afficher les panneaux',
   'Cancel': 'Annuler',
   'All': 'Tous',
   'None': 'Aucun',

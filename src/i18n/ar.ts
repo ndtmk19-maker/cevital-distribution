@@ -112,6 +112,8 @@ export const AR: Record<string, string> = {
   'Not publicly documented': 'غير موثق علنيًا',
   'Not publicly documented in this project': 'غير موثق علنيًا في هذا المشروع',
   Close: 'إغلاق',
+  'View map': 'عرض الخريطة',
+  'Show panels': 'إظهار القوائم',
   'Close (Esc)': 'إغلاق (Esc)',
   'Close panel (Esc)': 'إغلاق اللوحة (Esc)',
   'Close record': 'إغلاق السجل',

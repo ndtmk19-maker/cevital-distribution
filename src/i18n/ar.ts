@@ -29,6 +29,8 @@ export const AR: Record<string, string> = {
   'Hello! How can I help you today?': 'مرحبا، كيف يمكنني مساعدتك اليوم؟',
   'Loading 3D assistant…': 'جاري تحميل المجسم ثلاثي الأبعاد…',
   'Cevital Logistics live helper': 'المساعد الذكي لمنظومة سيفيتال',
+  'Gemini 3.5 Flash · Cevital live helper': 'Gemini 3.5 Flash · المساعد الذكي لسيفيتال',
+  'Thinking…': 'جاري التفكير…',
   'Active orders': 'الطلبيات النشطة',
   'Fleet status': 'حالة الأسطول',
   'Warehouse capacity': 'سعة المستودعات',

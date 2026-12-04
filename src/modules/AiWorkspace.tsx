@@ -1,18 +1,23 @@
-import { PaperPlaneTilt, Robot, Sparkle } from '@phosphor-icons/react'
+import { Key, PaperPlaneTilt, Robot, Sparkle } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { useLang } from '../i18n'
 import { SITES } from '../ops/catalog'
-import { useModel } from '../ops/model'
+import { getModel, useModel } from '../ops/model'
 import { erpKpis, siteKpis, tmsKpis } from '../ops/selectors'
+import { formatClock } from '../sim/engine'
 import { useApp } from '../store'
-import { Button } from '../components/ui'
+import { Button, IconButton } from '../components/ui'
 
 interface Message {
   role: 'assistant' | 'user'
   text: string
 }
+
+const KEY_STORAGE = 'cevital-gemini-key'
+const MODEL = 'gemini-3.5-flash'
 
 const QUICK_PROMPTS = [
   { id: 'orders', label: 'Active orders' },
@@ -21,17 +26,64 @@ const QUICK_PROMPTS = [
   { id: 'maritime', label: 'Maritime vessels' },
 ] as const
 
+function buildSystemPrompt(lang: string): string {
+  const m = getModel()
+  const erp = erpKpis(m)
+  const tms = tmsKpis(m)
+  const sites = SITES.map((s) => {
+    const k = siteKpis(m, s.id)
+    return `${s.name} (${s.code}): ${Math.round(k.utilization * 100)}% full (${k.occupied}/${k.capacity} pallets, ${k.activeTasks} active tasks)`
+  }).join('; ')
+  const atSea = m.voyages.filter((v) => v.status === 'at-sea').length
+  const discharging = m.voyages.filter((v) => v.status === 'discharging').length
+  const activeDecls = m.declarations.filter((d) => !['released', 'transferred', 'closed', 'rejected', 'draft'].includes(d.status)).length
+
+  const langRule =
+    lang === 'ar'
+      ? 'Respond in clear, friendly Arabic by default unless the user writes in another language.'
+      : lang === 'fr'
+        ? 'Respond in clear, friendly French by default unless the user writes in another language.'
+        : 'Respond in clear, friendly English by default unless the user writes in another language.'
+
+  return [
+    'You are the 3D AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
+    langRule,
+    'Keep answers concise, helpful, and grounded in the live simulation metrics below (clearly note when something is simulated).',
+    `Live simulation clock: ${formatClock(m.clock)}`,
+    `ERP: ${erp.active} active orders, ${erp.completed} delivered, ${erp.total} total, ${erp.inventoryPallets} pallets in stock.`,
+    `TMS: ${tms.inTransit} trucks moving, ${tms.available} available, ${tms.pending} shipments pending (sample fleet ${tms.fleet}).`,
+    `WMS sites: ${sites}`,
+    `Maritime: ${atSea} vessels at sea, ${discharging} discharging at Béjaïa port.`,
+    `Customs (ALCES): ${activeDecls} declarations in progress.`,
+  ].join('\n')
+}
+
 export function AiWorkspace() {
-  const m = useModel()
+  useModel()
+  const lang = useLang((s) => s.lang)
   const set = useApp((s) => s.set)
   const host = useRef<HTMLDivElement>(null)
+  const chatEnd = useRef<HTMLDivElement>(null)
   const reactionUntil = useRef<number>(performance.now() + 2200)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [showKey, setShowKey] = useState(false)
+  const [customKey, setCustomKey] = useState(() => {
+    try {
+      return localStorage.getItem(KEY_STORAGE) ?? ''
+    } catch {
+      return ''
+    }
+  })
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', text: 'Hello! How can I help you today?' },
   ])
+
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, busy])
 
   useEffect(() => {
     const container = host.current
@@ -165,35 +217,64 @@ export function AiWorkspace() {
     }
   }, [])
 
-  const answerFor = (query: string): string => {
-    const q = query.toLowerCase()
-    const erp = erpKpis(m)
-    const tms = tmsKpis(m)
-    const sites = SITES.map((s) => siteKpis(m, s.id))
-    const util = Math.round((sites.reduce((a, s) => a + s.stored + s.reserved + s.incoming, 0) / sites.reduce((a, s) => a + s.capacity, 0)) * 100)
-    const atSea = m.voyages.filter((v) => v.status === 'at-sea').length
-
-    if (q.includes('order') || q.includes('طلب') || q.includes('command')) {
-      return `ERP currently tracks ${erp.active} active orders and ${erp.completed} delivered orders out of ${erp.total} total.`
+  const saveKey = (val: string) => {
+    setCustomKey(val)
+    try {
+      if (val.trim()) localStorage.setItem(KEY_STORAGE, val.trim())
+      else localStorage.removeItem(KEY_STORAGE)
+    } catch {
+      // ignore storage errors
     }
-    if (q.includes('fleet') || q.includes('truck') || q.includes('شاحن') || q.includes('نقل') || q.includes('camion')) {
-      return `TMS has ${tms.inTransit} trucks currently moving on Algerian roads, ${tms.available} available, and ${tms.pending} shipments pending.`
-    }
-    if (q.includes('warehouse') || q.includes('wms') || q.includes('مستودع') || q.includes('entrep')) {
-      return `Across ${SITES.length} Cevital & NUMILOG warehouses, overall storage utilisation is ${util}% with ${erp.inventoryPallets} pallets in stock.`
-    }
-    if (q.includes('maritime') || q.includes('vessel') || q.includes('ship') || q.includes('سفن') || q.includes('ميناء') || q.includes('navire')) {
-      return `There are currently ${atSea} vessels at sea heading to or operating near Béjaïa port.`
-    }
-    return `Live summary: ${erp.active} active orders, ${tms.inTransit} trucks in transit, ${util}% warehouse utilisation, and ${atSea} vessels at sea.`
   }
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const trimmed = text.trim()
-    if (!trimmed) return
-    reactionUntil.current = performance.now() + 1800
-    setMessages((prev) => [...prev, { role: 'user', text: trimmed }, { role: 'assistant', text: answerFor(trimmed) }])
+    if (!trimmed || busy) return
+    const nextHistory: Message[] = [...messages, { role: 'user', text: trimmed }]
+    setMessages(nextHistory)
     setInput('')
+    setBusy(true)
+    reactionUntil.current = performance.now() + 1800
+
+    const payload = {
+      systemInstruction: { parts: [{ text: buildSystemPrompt(lang) }] },
+      contents: nextHistory.map((msg) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.text }],
+      })),
+      generationConfig: { temperature: 0.7, maxOutputTokens: 600 },
+    }
+
+    try {
+      const apiKey = customKey.trim() || (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() || ''
+      const url = apiKey
+        ? `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`
+        : '/api/chat'
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`)
+      }
+      const reply =
+        data?.candidates?.[0]?.content?.parts
+          ?.map((p: { text?: string }) => p.text || '')
+          .join('')
+          .trim() || 'No response received.'
+      reactionUntil.current = performance.now() + 1800
+      setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: `Gemini connection error: ${(err as Error).message}` },
+      ])
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -226,11 +307,27 @@ export function AiWorkspace() {
           <span className="inline-flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
             <Robot size={18} />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-sm font-semibold text-fg">AI Assistant</h1>
-            <p className="text-xs text-faint">Cevital Logistics live helper</p>
+            <p className="text-xs text-faint">Gemini 3.5 Flash · Cevital live helper</p>
           </div>
+          <IconButton label="API Key" active={showKey} onClick={() => setShowKey((v) => !v)}>
+            <Key size={16} />
+          </IconButton>
         </div>
+
+        {showKey && (
+          <div className="border-b border-white/5 bg-white/[0.02] px-4 py-2.5">
+            <label className="block text-xs text-muted mb-1">Gemini API Key (optional override)</label>
+            <input
+              type="password"
+              value={customKey}
+              onChange={(e) => saveKey(e.target.value)}
+              placeholder="Paste Gemini API key…"
+              className="h-8 w-full rounded-lg border border-white/10 bg-surface-2 px-2.5 text-xs text-fg placeholder:text-faint"
+            />
+          </div>
+        )}
 
         <div className="scroll-thin flex-1 space-y-2.5 overflow-y-auto p-4">
           {messages.map((msg, idx) => (
@@ -238,13 +335,19 @@ export function AiWorkspace() {
               key={idx}
               className={
                 msg.role === 'assistant'
-                  ? 'rounded-xl border border-white/5 bg-white/[0.04] px-3 py-2 text-sm text-fg'
-                  : 'ms-auto max-w-[85%] rounded-xl bg-accent/20 px-3 py-2 text-sm text-fg'
+                  ? 'whitespace-pre-wrap rounded-xl border border-white/5 bg-white/[0.04] px-3 py-2 text-sm text-fg'
+                  : 'ms-auto max-w-[85%] whitespace-pre-wrap rounded-xl bg-accent/20 px-3 py-2 text-sm text-fg'
               }
             >
               {msg.text}
             </div>
           ))}
+          {busy && (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.04] px-3 py-2 text-xs text-muted">
+              Thinking…
+            </div>
+          )}
+          <div ref={chatEnd} />
         </div>
 
         <div className="space-y-2 border-t border-white/5 p-3">
@@ -253,8 +356,9 @@ export function AiWorkspace() {
               <button
                 key={q.id}
                 type="button"
+                disabled={busy}
                 onClick={() => send(q.label)}
-                className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-muted transition hover:border-accent/40 hover:text-fg"
+                className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-muted transition hover:border-accent/40 hover:text-fg disabled:opacity-50"
               >
                 {q.label}
               </button>
@@ -277,10 +381,11 @@ export function AiWorkspace() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              disabled={busy}
               placeholder="Ask about orders, trucks, warehouses…"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-2 px-3 text-sm text-fg placeholder:text-faint"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-2 px-3 text-sm text-fg placeholder:text-faint disabled:opacity-50"
             />
-            <Button type="submit" size="sm" variant="primary" aria-label="Send">
+            <Button type="submit" size="sm" variant="primary" aria-label="Send" disabled={busy}>
               <PaperPlaneTilt size={16} />
             </Button>
           </form>

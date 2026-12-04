@@ -92,6 +92,8 @@ export const FR: Record<string, string> = {
   'Hello! How can I help you today?': 'Bonjour, comment puis-je vous aider aujourd’hui ?',
   'Loading 3D assistant…': 'Chargement de l’assistant 3D…',
   'Cevital Logistics live helper': 'Assistant en direct Cevital Logistics',
+  'Gemini 3.5 Flash · Cevital live helper': 'Gemini 3.5 Flash · Assistant Cevital',
+  'Thinking…': 'Réflexion…',
   'Active orders': 'Commandes actives',
   'Fleet status': 'État de la flotte',
   'Warehouse capacity': 'Capacité des entrepôts',

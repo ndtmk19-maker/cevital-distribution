@@ -42,7 +42,7 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'CRITICAL: Respond in clear, natural Arabic (العربية الفصحى السلسة مع تشكيل خفيف للكلمات المهمة). Write numbers in clear Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نظام التخطيط، المستودعات، النقل), and use plain text only (no Markdown like ** or *).'
+      ? 'CRITICAL: Respond in clear, natural Modern Standard Arabic (العربية الفصحى الواضحة بدون تشكيل). Write numbers in clear Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نظام التخطيط، المستودعات، النقل), and use plain text only (no Markdown like ** or *).'
       : lang === 'fr'
         ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
         : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
@@ -324,7 +324,7 @@ export function AiWorkspace() {
         role: msg.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: msg.text }],
       })),
-      generationConfig: { temperature: 0.7, maxOutputTokens: 600 },
+      generationConfig: { temperature: 0.7, maxOutputTokens: 1500, thinkingConfig: { thinkingBudget: 0 } },
     }
 
     try {

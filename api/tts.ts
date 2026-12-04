@@ -25,8 +25,8 @@ export default async function handler(req: Request): Promise<Response> {
       },
       body: JSON.stringify({
         text: text.trim(),
-        model_id: 'eleven_flash_v2_5',
-        voice_settings: { stability: 0.5, similarity_boost: 0.8 },
+        model_id: 'eleven_multilingual_v2',
+        voice_settings: { stability: 0.65, similarity_boost: 0.85 },
       }),
     })
     if (!res.ok) {

@@ -42,7 +42,7 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'CRITICAL: Respond in clear, friendly Algerian-flavored Arabic (دارجة جزائرية مهذبة ومفهومة) using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
+      ? 'CRITICAL: Respond in clear, natural Arabic (العربية الفصحى السلسة مع تشكيل خفيف للكلمات المهمة). Write numbers in clear Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نظام التخطيط، المستودعات، النقل), and use plain text only (no Markdown like ** or *).'
       : lang === 'fr'
         ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
         : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
@@ -272,8 +272,8 @@ export function AiWorkspace() {
             headers: { 'xi-api-key': eKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
             body: JSON.stringify({
               text: text.trim(),
-              model_id: 'eleven_flash_v2_5',
-              voice_settings: { stability: 0.5, similarity_boost: 0.8 },
+              model_id: 'eleven_multilingual_v2',
+              voice_settings: { stability: 0.65, similarity_boost: 0.85 },
             }),
           })
         : await fetch('/api/tts', {

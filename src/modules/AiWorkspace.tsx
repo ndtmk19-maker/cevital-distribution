@@ -40,10 +40,10 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'Respond in clear, friendly Arabic by default unless the user writes in another language.'
+      ? 'CRITICAL: Respond in clear, friendly Arabic (العربية) using plain text only (no Markdown like ** or *).'
       : lang === 'fr'
-        ? 'Respond in clear, friendly French by default unless the user writes in another language.'
-        : 'Respond in clear, friendly English by default unless the user writes in another language.'
+        ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *).'
+        : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *).'
 
   return [
     'You are the 3D AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
@@ -238,7 +238,7 @@ export function AiWorkspace() {
 
     const payload = {
       systemInstruction: { parts: [{ text: buildSystemPrompt(lang) }] },
-      contents: nextHistory.map((msg) => ({
+      contents: nextHistory.slice(1).map((msg) => ({
         role: msg.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: msg.text }],
       })),
@@ -357,7 +357,7 @@ export function AiWorkspace() {
                 key={q.id}
                 type="button"
                 disabled={busy}
-                onClick={() => send(q.label)}
+                onClick={(e) => send(e.currentTarget.textContent || q.label)}
                 className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-muted transition hover:border-accent/40 hover:text-fg disabled:opacity-50"
               >
                 {q.label}

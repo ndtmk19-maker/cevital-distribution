@@ -25,6 +25,7 @@ export function AiWorkspace() {
   const m = useModel()
   const set = useApp((s) => s.set)
   const host = useRef<HTMLDivElement>(null)
+  const reactionUntil = useRef<number>(performance.now() + 2200)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [input, setInput] = useState('')
@@ -116,6 +117,7 @@ export function AiWorkspace() {
 
         controls.target.set(0, 0, 0)
         controls.update()
+        reactionUntil.current = performance.now() + 2200
         setLoading(false)
       },
       undefined,
@@ -134,8 +136,19 @@ export function AiWorkspace() {
       const elapsed = clock.elapsedTime
       if (mixer) mixer.update(dt)
       if (modelGroup) {
-        modelGroup.position.y = Math.sin(elapsed * 1.6) * 0.04
-        modelGroup.rotation.y = Math.sin(elapsed * 0.5) * 0.15
+        const now = performance.now()
+        const reactRemaining = Math.max(0, (reactionUntil.current - now) / 2200)
+        // Friendly welcoming nod/tilt on load and whenever a message is sent
+        const greetPitch = reactRemaining > 0 ? Math.sin(reactRemaining * Math.PI * 3) * 0.14 * reactRemaining : 0
+        const greetRoll = reactRemaining > 0 ? Math.sin(reactRemaining * Math.PI * 2) * 0.08 * reactRemaining : 0
+        const greetBounce = reactRemaining > 0 ? Math.abs(Math.sin(reactRemaining * Math.PI * 2)) * 0.07 * reactRemaining : 0
+
+        modelGroup.position.y = Math.sin(elapsed * 1.8) * 0.04 + greetBounce
+        modelGroup.rotation.y = Math.sin(elapsed * 0.65) * 0.18
+        modelGroup.rotation.x = Math.sin(elapsed * 1.2) * 0.03 + greetPitch
+        modelGroup.rotation.z = greetRoll
+        const breath = 1 + Math.sin(elapsed * 2.2) * 0.012
+        modelGroup.scale.set(breath, 1 + (1 - breath) * 0.5, breath)
       }
       controls.update()
       renderer.render(scene, camera)
@@ -178,6 +191,7 @@ export function AiWorkspace() {
   const send = (text: string) => {
     const trimmed = text.trim()
     if (!trimmed) return
+    reactionUntil.current = performance.now() + 1800
     setMessages((prev) => [...prev, { role: 'user', text: trimmed }, { role: 'assistant', text: answerFor(trimmed) }])
     setInput('')
   }

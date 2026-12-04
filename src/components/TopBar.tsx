@@ -11,6 +11,7 @@ import {
   Boat,
   GlobeHemisphereWest,
   Stamp,
+  Sparkle,
   TreeStructure,
   SquaresFour,
   Truck,
@@ -45,6 +46,7 @@ export const MODULES: { id: Workspace; label: string; short: string; icon: React
   { id: 'numilog', label: 'NUMILOG operations', short: 'NUMILOG', icon: <GlobeHemisphereWest size={16} />, hint: 'Logistics operator overview' },
   { id: 'analytics', label: 'Analytics (Power BI-inspired)', short: 'BI', icon: <ChartLineUp size={16} />, hint: 'Interactive reports' },
   { id: 'network', label: 'Distribution network', short: 'Network', icon: <MapTrifold size={16} />, hint: 'Sourced sites and scenarios' },
+  { id: 'ai', label: 'AI Assistant', short: 'AI', icon: <Sparkle size={16} />, hint: '3D assistant and live insights' },
 ]
 
 export function TopBar() {

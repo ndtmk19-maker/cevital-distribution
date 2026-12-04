@@ -25,6 +25,7 @@ import { ErpWorkspace } from './modules/ErpWorkspace'
 import { MaritimeWorkspace } from './modules/MaritimeWorkspace'
 import { OrderModal } from './modules/OrderModal'
 import { OverviewWorkspace } from './modules/OverviewWorkspace'
+import { AiWorkspace } from './modules/AiWorkspace'
 import { TmsWorkspace } from './modules/TmsWorkspace'
 import { WmsWorkspace } from './modules/wms/WmsWorkspace'
 import { initOps, useOps } from './ops/model'
@@ -39,7 +40,7 @@ function isTyping(target: EventTarget | null) {
 }
 
 const MAP_WORKSPACES: Workspace[] = ['overview', 'tms', 'maritime', 'numilog']
-const FULL_WORKSPACES: Workspace[] = ['erp', 'wms', 'analytics', 'customs']
+const FULL_WORKSPACES: Workspace[] = ['erp', 'wms', 'analytics', 'customs', 'ai']
 
 export default function App() {
   const presentation = useApp((s) => s.presentation)
@@ -269,6 +270,8 @@ export default function App() {
                   <WmsWorkspace />
                 ) : workspace === 'customs' ? (
                   <AlcesWorkspace />
+                ) : workspace === 'ai' ? (
+                  <AiWorkspace />
                 ) : (
                   <PowerBiWorkspace />
                 )}

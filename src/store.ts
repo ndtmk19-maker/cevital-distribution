@@ -9,7 +9,7 @@ export type Selection =
   | { type: 'customer'; id: string }
   | null
 
-export type Workspace = 'overview' | 'erp' | 'wms' | 'tms' | 'maritime' | 'customs' | 'numilog' | 'analytics' | 'network'
+export type Workspace = 'overview' | 'erp' | 'wms' | 'tms' | 'maritime' | 'customs' | 'numilog' | 'analytics' | 'network' | 'ai'
 
 export type CustomsView = 'home' | 'manifests' | 'declarations' | 'new' | 'documents' | 'control' | 'payments' | 'release' | 'tariff'
 export type BiPage = 'executive' | 'transport' | 'warehouse' | 'distribution' | 'maritime' | 'customs' | 'numilog' | 'wilaya'

@@ -1,6 +1,6 @@
 export const config = { runtime: 'edge' }
 
-const DEFAULT_VOICE_ID = 'NVRXBDmA6I8ZAldiUWuB'
+const DEFAULT_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'
 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') {

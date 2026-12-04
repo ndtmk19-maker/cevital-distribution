@@ -19,7 +19,7 @@ interface Message {
 const KEY_STORAGE = 'cevital-gemini-key'
 const ELEVEN_STORAGE = 'cevital-elevenlabs-key'
 const MODEL = 'gemini-3.5-flash'
-const DEFAULT_VOICE_ID = 'NVRXBDmA6I8ZAldiUWuB'
+const DEFAULT_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'
 
 const QUICK_PROMPTS = [
   { id: 'orders', label: 'Active orders' },

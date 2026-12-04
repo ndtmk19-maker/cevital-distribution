@@ -1,4 +1,4 @@
-import { Key, PaperPlaneTilt, Robot, Sparkle } from '@phosphor-icons/react'
+import { Key, PaperPlaneTilt, Robot, Sparkle, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -17,7 +17,9 @@ interface Message {
 }
 
 const KEY_STORAGE = 'cevital-gemini-key'
+const ELEVEN_STORAGE = 'cevital-elevenlabs-key'
 const MODEL = 'gemini-3.5-flash'
+const DEFAULT_VOICE_ID = 'NVRXBDmA6I8ZAldiUWuB'
 
 const QUICK_PROMPTS = [
   { id: 'orders', label: 'Active orders' },
@@ -40,15 +42,15 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'CRITICAL: Respond in clear, friendly Arabic (العربية) using plain text only (no Markdown like ** or *).'
+      ? 'CRITICAL: Respond in clear, friendly Algerian-flavored Arabic (دارجة جزائرية مهذبة ومفهومة) using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
       : lang === 'fr'
-        ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *).'
-        : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *).'
+        ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
+        : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
 
   return [
     'You are the 3D AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
     langRule,
-    'Keep answers concise, helpful, and grounded in the live simulation metrics below (clearly note when something is simulated).',
+    'Keep answers concise (2 to 4 short sentences), helpful, and grounded in the live simulation metrics below.',
     `Live simulation clock: ${formatClock(m.clock)}`,
     `ERP: ${erp.active} active orders, ${erp.completed} delivered, ${erp.total} total, ${erp.inventoryPallets} pallets in stock.`,
     `TMS: ${tms.inTransit} trucks moving, ${tms.available} available, ${tms.pending} shipments pending (sample fleet ${tms.fleet}).`,
@@ -64,15 +66,25 @@ export function AiWorkspace() {
   const set = useApp((s) => s.set)
   const host = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const speakingRef = useRef(false)
   const reactionUntil = useRef<number>(performance.now() + 2200)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(true)
   const [showKey, setShowKey] = useState(false)
   const [customKey, setCustomKey] = useState(() => {
     try {
       return localStorage.getItem(KEY_STORAGE) ?? ''
+    } catch {
+      return ''
+    }
+  })
+  const [elevenKey, setElevenKey] = useState(() => {
+    try {
+      return localStorage.getItem(ELEVEN_STORAGE) ?? ''
     } catch {
       return ''
     }
@@ -84,6 +96,13 @@ export function AiWorkspace() {
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, busy])
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause()
+      speakingRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const container = host.current
@@ -190,14 +209,15 @@ export function AiWorkspace() {
       if (modelGroup) {
         const now = performance.now()
         const reactRemaining = Math.max(0, (reactionUntil.current - now) / 2200)
-        // Friendly welcoming nod/tilt on load and whenever a message is sent
         const greetPitch = reactRemaining > 0 ? Math.sin(reactRemaining * Math.PI * 3) * 0.14 * reactRemaining : 0
         const greetRoll = reactRemaining > 0 ? Math.sin(reactRemaining * Math.PI * 2) * 0.08 * reactRemaining : 0
         const greetBounce = reactRemaining > 0 ? Math.abs(Math.sin(reactRemaining * Math.PI * 2)) * 0.07 * reactRemaining : 0
+        const talkBounce = speakingRef.current ? Math.abs(Math.sin(elapsed * 9)) * 0.025 : 0
+        const talkPitch = speakingRef.current ? Math.sin(elapsed * 7) * 0.04 : 0
 
-        modelGroup.position.y = Math.sin(elapsed * 1.8) * 0.04 + greetBounce
+        modelGroup.position.y = Math.sin(elapsed * 1.8) * 0.04 + greetBounce + talkBounce
         modelGroup.rotation.y = Math.sin(elapsed * 0.65) * 0.18
-        modelGroup.rotation.x = Math.sin(elapsed * 1.2) * 0.03 + greetPitch
+        modelGroup.rotation.x = Math.sin(elapsed * 1.2) * 0.03 + greetPitch + talkPitch
         modelGroup.rotation.z = greetRoll
         const breath = 1 + Math.sin(elapsed * 2.2) * 0.012
         modelGroup.scale.set(breath, 1 + (1 - breath) * 0.5, breath)
@@ -223,7 +243,69 @@ export function AiWorkspace() {
       if (val.trim()) localStorage.setItem(KEY_STORAGE, val.trim())
       else localStorage.removeItem(KEY_STORAGE)
     } catch {
-      // ignore storage errors
+      // ignore
+    }
+  }
+
+  const saveElevenKey = (val: string) => {
+    setElevenKey(val)
+    try {
+      if (val.trim()) localStorage.setItem(ELEVEN_STORAGE, val.trim())
+      else localStorage.removeItem(ELEVEN_STORAGE)
+    } catch {
+      // ignore
+    }
+  }
+
+  const speak = async (text: string) => {
+    if (!voiceOn || !text.trim()) return
+    audioRef.current?.pause()
+    speakingRef.current = false
+
+    const eKey = elevenKey.trim() || (import.meta.env.VITE_ELEVENLABS_API_KEY as string | undefined)?.trim() || ''
+    const voiceId = (import.meta.env.VITE_ELEVENLABS_VOICE_ID as string | undefined)?.trim() || DEFAULT_VOICE_ID
+
+    try {
+      const res = eKey
+        ? await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+            method: 'POST',
+            headers: { 'xi-api-key': eKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+            body: JSON.stringify({
+              text: text.trim(),
+              model_id: 'eleven_flash_v2_5',
+              voice_settings: { stability: 0.5, similarity_boost: 0.8 },
+            }),
+          })
+        : await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text.trim(), voiceId }),
+          })
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        const detail = err?.detail?.message || err?.error || `TTS HTTP ${res.status}`
+        useApp.getState().toast(`Voice error: ${detail}`, 'warning')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const audio = new Audio(url)
+      audioRef.current = audio
+      speakingRef.current = true
+      audio.onended = () => {
+        speakingRef.current = false
+        URL.revokeObjectURL(url)
+      }
+      audio.onerror = () => {
+        speakingRef.current = false
+        URL.revokeObjectURL(url)
+      }
+      await audio.play().catch(() => {
+        speakingRef.current = false
+      })
+    } catch {
+      speakingRef.current = false
     }
   }
 
@@ -267,6 +349,7 @@ export function AiWorkspace() {
           .trim() || 'No response received.'
       reactionUntil.current = performance.now() + 1800
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
+      void speak(reply)
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -311,21 +394,46 @@ export function AiWorkspace() {
             <h1 className="text-sm font-semibold text-fg">AI Assistant</h1>
             <p className="text-xs text-faint">Gemini 3.5 Flash · Cevital live helper</p>
           </div>
+          <IconButton
+            label={voiceOn ? 'Mute voice' : 'Enable voice'}
+            active={voiceOn}
+            onClick={() => {
+              if (voiceOn) {
+                audioRef.current?.pause()
+                speakingRef.current = false
+              }
+              setVoiceOn((v) => !v)
+            }}
+          >
+            {voiceOn ? <SpeakerHigh size={16} /> : <SpeakerSlash size={16} />}
+          </IconButton>
           <IconButton label="API Key" active={showKey} onClick={() => setShowKey((v) => !v)}>
             <Key size={16} />
           </IconButton>
         </div>
 
         {showKey && (
-          <div className="border-b border-white/5 bg-white/[0.02] px-4 py-2.5">
-            <label className="block text-xs text-muted mb-1">Gemini API Key (optional override)</label>
-            <input
-              type="password"
-              value={customKey}
-              onChange={(e) => saveKey(e.target.value)}
-              placeholder="Paste Gemini API key…"
-              className="h-8 w-full rounded-lg border border-white/10 bg-surface-2 px-2.5 text-xs text-fg placeholder:text-faint"
-            />
+          <div className="space-y-2 border-b border-white/5 bg-white/[0.02] px-4 py-2.5">
+            <div>
+              <label className="mb-1 block text-xs text-muted">Gemini API Key (optional override)</label>
+              <input
+                type="password"
+                value={customKey}
+                onChange={(e) => saveKey(e.target.value)}
+                placeholder="Paste Gemini API key…"
+                className="h-8 w-full rounded-lg border border-white/10 bg-surface-2 px-2.5 text-xs text-fg placeholder:text-faint"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted">ElevenLabs API Key (optional override)</label>
+              <input
+                type="password"
+                value={elevenKey}
+                onChange={(e) => saveElevenKey(e.target.value)}
+                placeholder="Paste ElevenLabs API key…"
+                className="h-8 w-full rounded-lg border border-white/10 bg-surface-2 px-2.5 text-xs text-fg placeholder:text-faint"
+              />
+            </div>
           </div>
         )}
 

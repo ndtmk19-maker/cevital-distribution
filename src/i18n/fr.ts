@@ -94,6 +94,8 @@ export const FR: Record<string, string> = {
   'Cevital Logistics live helper': 'Assistant en direct Cevital Logistics',
   'Gemini 3.5 Flash · Cevital live helper': 'Gemini 3.5 Flash · Assistant Cevital',
   'Thinking…': 'Réflexion…',
+  'Mute voice': 'Couper la voix',
+  'Enable voice': 'Activer la voix',
   'Active orders': 'Commandes actives',
   'Fleet status': 'État de la flotte',
   'Warehouse capacity': 'Capacité des entrepôts',

@@ -31,6 +31,8 @@ export const AR: Record<string, string> = {
   'Cevital Logistics live helper': 'المساعد الذكي لمنظومة سيفيتال',
   'Gemini 3.5 Flash · Cevital live helper': 'Gemini 3.5 Flash · المساعد الذكي لسيفيتال',
   'Thinking…': 'جاري التفكير…',
+  'Mute voice': 'كتم الصوت',
+  'Enable voice': 'تفعيل الصوت',
   'Active orders': 'الطلبيات النشطة',
   'Fleet status': 'حالة الأسطول',
   'Warehouse capacity': 'سعة المستودعات',

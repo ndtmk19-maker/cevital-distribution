@@ -234,7 +234,7 @@ async function runDriverSelection(
   ]
   set({ driverSelection: { shipmentId: s.id, evaluating: true, candidates } })
   op('Evaluating 5 drivers: 3 unavailable, 1 short rest, 1 well-rested')
-  await sleep(2600, t)
+  await sleep(20000, t)
   set({
     driverSelection: {
       shipmentId: s.id,
@@ -244,7 +244,7 @@ async function runDriverSelection(
     },
   })
   op(`Selected rested driver ${cand.truck.driver} (${cand.truck.id})`)
-  await sleep(2200, t)
+  await sleep(10000, t)
 }
 function finishOps() {
   set({ ops: st().ops.map((o) => ({ ...o, done: true })) })

@@ -25,6 +25,8 @@ export const AR: Record<string, string> = {
   'Sourced sites and scenarios': 'مواقع موثقة وسيناريوهات',
   AI: 'الذكاء الاصطناعي',
   'AI Assistant': 'الذكاء الاصطناعي',
+  Jalloul: 'جلول',
+  'Smart Assistant': 'المساعد الذكي',
   '3D assistant and live insights': 'مساعد ثلاثي الأبعاد وتحليلات فورية',
   'Hello! How can I help you today?': 'مرحبا، كيف يمكنني مساعدتك اليوم؟',
   'Loading 3D assistant…': 'جاري تحميل المجسم ثلاثي الأبعاد…',

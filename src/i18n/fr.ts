@@ -88,6 +88,8 @@ export const FR: Record<string, string> = {
   'Close': 'Fermer',
   'AI': 'IA',
   'AI Assistant': 'Assistant IA',
+  Jalloul: 'Jalloul',
+  'Smart Assistant': 'Assistant intelligent',
   '3D assistant and live insights': 'Assistant 3D et aperçus en direct',
   'Hello! How can I help you today?': 'Bonjour, comment puis-je vous aider aujourd’hui ?',
   'Loading 3D assistant…': 'Chargement de l’assistant 3D…',

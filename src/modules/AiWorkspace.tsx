@@ -49,7 +49,7 @@ function buildSystemPrompt(lang: string): string {
         : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
 
   return [
-    'You are the 3D AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
+    'You are Jalloul (جلول), the 3D digital AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
     langRule,
     'Keep answers concise (2 to 4 short sentences), helpful, and grounded in the live simulation metrics below.',
     `Live simulation clock: ${formatClock(m.clock)}`,
@@ -410,6 +410,17 @@ export function AiWorkspace() {
     if (voiceOn) ensureAudioContext()
     audioRef.current?.pause()
     speakingRef.current = false
+
+    if (/^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم)[\s!.,؟?]*$/u.test(trimmed)) {
+      const reply =
+        'أهلا بك في محاكي سيفيتال للتوزيع. أنا مساعدك الرقمي جلول لمتابعة عمليات المجمع ولوجستيات نوميلوغ وسلسلة التموين. ويمكنني إطلاعك على حالة المستودعات والشاحنات وحركة الطلبيات حاليا. كيف يمكنني مساعدتك اليوم؟'
+      setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
+      if (voiceOn) void speak(reply)
+      else talkWithoutVoice(reply)
+      setBusy(false)
+      return
+    }
+
     setAvatar('think')
 
     const payload = {
@@ -463,7 +474,7 @@ export function AiWorkspace() {
         {/* Speech bubble */}
         <div className="glass pointer-events-none relative z-10 mt-auto mb-4 mx-4 max-w-md rounded-2xl border border-accent/30 px-4 py-3 text-center shadow-xl">
           <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-            <Sparkle size={14} weight="fill" /> AI Assistant
+            <Sparkle size={14} weight="fill" /> Jalloul
           </div>
           {avatarMode === 'think' ? (
             <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg md:text-lg" aria-live="polite">
@@ -482,7 +493,7 @@ export function AiWorkspace() {
             <p className="line-clamp-2 text-base font-semibold text-fg md:text-lg">
               {avatarMode === 'talk' && messages[messages.length - 1]?.role === 'assistant'
                 ? messages[messages.length - 1].text
-                : 'Hello! How can I help you today?'}
+                : 'Smart Assistant'}
             </p>
           )}
         </div>
@@ -505,7 +516,7 @@ export function AiWorkspace() {
             <Robot size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-sm font-semibold text-fg">AI Assistant</h1>
+            <h1 className="text-sm font-semibold text-fg">Jalloul</h1>
             <p className="text-xs text-faint">Gemini 3.5 Flash · Cevital live helper</p>
           </div>
           <IconButton

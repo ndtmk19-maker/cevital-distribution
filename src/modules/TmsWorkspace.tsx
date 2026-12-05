@@ -1,9 +1,10 @@
-import { Crosshair, MapPin, Truck, Warehouse as WarehouseIcon, Database, X, Stamp, TreeStructure, ChartBar } from '@phosphor-icons/react'
+import { Crosshair, MapPin, Truck, Warehouse as WarehouseIcon, Database, X, Stamp, TreeStructure, ChartBar, UserCheck } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { DZD, FREIGHT_FIXED, FREIGHT_RATE, FUEL_L_PER_100, SITE_BY_ID } from '../ops/catalog'
 import { placeCode, placeName } from '../ops/places'
 import { assignTruck, truckCandidates, useModel, type Shipment, type Truck as TruckT } from '../ops/model'
 import { flyNode, openBi, openDeclaration, openOrder, openShipment, openSite, openTrace, openTruck, trackTruck } from '../ops/nav'
+import { usePresentation, type DriverSelectionSim } from '../ops/presentation'
 import { shipmentDest, tmsKpis } from '../ops/selectors'
 import { engine, formatClock, formatDuration, useSim } from '../sim/engine'
 import { VEHICLE_TYPES } from '../sim/vehicles'
@@ -26,6 +27,7 @@ export function TmsWorkspace() {
   const k = tmsKpis({ ...m, shipments, trucks, orders: m.orders.filter((o) => !o.shipmentId || shipments.some((s) => s.id === o.shipmentId)) })
   const shipment = m.shipments.find((s) => s.id === ctx.shipmentId)
   const truck = m.trucks.find((t) => t.id === ctx.truckId)
+  const driverSelection = usePresentation((s) => (s.active ? s.driverSelection : undefined))
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 lg:flex-row lg:justify-between">
       <section className="glass pointer-events-auto flex max-h-full min-h-0 w-full flex-col gap-3 overflow-hidden rounded-2xl p-3 lg:w-[36rem]" aria-label="Transportation workbench">
@@ -70,9 +72,10 @@ export function TmsWorkspace() {
         </div>
         <p className="text-xs text-faint">Trucks, drivers, plates, shipments and costs are simulated. NUMILOG reports 800 trucks in total; this sample has {m.trucks.length}, {m.trucks.filter((t) => t.operator === 'PARTNER').length} of them partner carriers.</p>
       </section>
-      {(shipment || truck) && (
+      {(shipment || truck || driverSelection) && (
         <aside className="glass pointer-events-auto flex max-h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl lg:w-[25rem]" aria-label="Transport detail">
-          <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">
+          <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+            {driverSelection && <DriverSelectionCard sim={driverSelection} />}
             {shipment ? <ShipmentDetail s={shipment} /> : truck ? <TruckDetail t={truck} /> : null}
           </div>
         </aside>
@@ -351,6 +354,56 @@ function Stop({ label, name, at, done, onClick }: { label: string; name: string;
         </span>
       </button>
     </li>
+  )
+}
+
+function DriverSelectionCard({ sim }: { sim: DriverSelectionSim }) {
+  return (
+    <div className="space-y-2.5 rounded-xl border border-accent/35 bg-accent/[0.06] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+          <UserCheck size={15} weight="fill" /> Driver selection · 5 candidates
+        </span>
+        <span className="text-[11px] text-muted">
+          {sim.evaluating ? 'Evaluating rest & availability…' : 'Well-rested driver selected'}
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        {sim.candidates.map((c) => {
+          const badge =
+            c.status === 'unavailable'
+              ? { label: 'Unavailable', cls: 'border-red-500/30 bg-red-500/10 text-red-300' }
+              : c.status === 'low-rest'
+                ? { label: 'Short rest', cls: 'border-amber-400/30 bg-amber-400/10 text-amber-200' }
+                : { label: c.selected ? 'Selected' : 'Well-rested', cls: 'border-accent/45 bg-accent/20 text-accent' }
+          return (
+            <div
+              key={c.id}
+              className={cx(
+                'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition',
+                c.selected
+                  ? 'border-accent bg-accent/15 shadow-sm'
+                  : c.status === 'unavailable'
+                    ? 'border-white/5 bg-white/[0.02] opacity-60'
+                    : 'border-white/10 bg-white/[0.03]',
+              )}
+            >
+              <div className="min-w-0">
+                <div className="truncate font-medium text-fg">
+                  {c.driver} <span className="font-mono text-[11px] text-muted">· {c.truckId}</span>
+                </div>
+                <div className="truncate text-[11px] text-faint">
+                  {c.reason} · Last trip: {c.lastTripAgo}
+                </div>
+              </div>
+              <span className={cx('shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium', badge.cls)}>
+                {badge.label}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

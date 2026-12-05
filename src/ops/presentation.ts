@@ -4,7 +4,7 @@ import type { Category } from '../data/types'
 import { globe } from '../globe/controller'
 import { engine } from '../sim/engine'
 import { useApp, type Workspace } from '../store'
-import { CUSTOMER_BY_ID, PRODUCT_BY_SKU, VESSEL_BY_ID } from './catalog'
+import { CUSTOMER_BY_ID, DRIVERS, PRODUCT_BY_SKU, VESSEL_BY_ID } from './catalog'
 import { advance, autoDeclaration, customsOnArrival, customsOnBerth, customsOnDeparture, submitDocument } from './customs'
 import { DOC_TYPES, SUPPORTING_DOCS } from './customsData'
 import {
@@ -98,6 +98,24 @@ export interface Figures {
   staged?: number
 }
 
+export interface DriverCandidateSim {
+  id: string
+  driver: string
+  truckId: string
+  plate: string
+  status: 'unavailable' | 'low-rest' | 'rested'
+  reason: string
+  lastTripAgo: string
+  selected?: boolean
+}
+
+export interface DriverSelectionSim {
+  shipmentId: string
+  evaluating: boolean
+  chosenId?: string
+  candidates: DriverCandidateSim[]
+}
+
 interface State {
   active: boolean
   scene: number
@@ -112,9 +130,10 @@ interface State {
   channelStep: number
   /** Dispatch-dock loading at the end of the WMS scene: -1 idle, 0 truck docking, 1..pallets loaded, pallets + 1 doors sealed. */
   loadStep: number
+  driverSelection?: DriverSelectionSim
 }
 
-const initial = (): State => ({ active: false, scene: 0, status: 'running', paused: false, auto: false, fast: false, ops: [], refs: {}, figures: {}, revealed: [], channelStep: -1, loadStep: -1 })
+const initial = (): State => ({ active: false, scene: 0, status: 'running', paused: false, auto: false, fast: false, ops: [], refs: {}, figures: {}, revealed: [], channelStep: -1, loadStep: -1, driverSelection: undefined })
 export const usePresentation = create<State>(initial)
 const st = () => usePresentation.getState()
 const set = (patch: Partial<State>) => usePresentation.setState(patch)
@@ -158,6 +177,74 @@ function speed(n: number) {
 function op(text: string) {
   const ops = st().ops.map((o) => ({ ...o, done: true }))
   set({ ops: [...ops, { text, done: false }].slice(-7) })
+}
+
+async function runDriverSelection(
+  s: ReturnType<typeof m>['shipments'][number],
+  cand: ReturnType<typeof truckCandidates>[number],
+  t: number,
+) {
+  const otherDrivers = DRIVERS.filter((d) => d !== cand.truck.driver)
+  const candidates: DriverCandidateSim[] = [
+    {
+      id: 'drv-1',
+      driver: otherDrivers[0] ?? 'Karim B.',
+      truckId: 'TRK-04',
+      plate: '06142-119-06',
+      status: 'unavailable',
+      reason: 'On active mission',
+      lastTripAgo: 'Active now',
+    },
+    {
+      id: 'drv-2',
+      driver: otherDrivers[1] ?? 'Yacine M.',
+      truckId: 'TRK-09',
+      plate: '08415-119-16',
+      status: 'unavailable',
+      reason: 'Loading at dock',
+      lastTripAgo: 'Active now',
+    },
+    {
+      id: 'drv-3',
+      driver: otherDrivers[2] ?? 'Sofiane H.',
+      truckId: 'TRK-12',
+      plate: '03921-118-06',
+      status: 'unavailable',
+      reason: 'In maintenance',
+      lastTripAgo: '2h 00m ago',
+    },
+    {
+      id: 'drv-4',
+      driver: otherDrivers[3] ?? 'Rachid A.',
+      truckId: 'TRK-15',
+      plate: '07710-120-06',
+      status: 'low-rest',
+      reason: 'Available · Short rest since last trip',
+      lastTripAgo: '1h 15m ago',
+    },
+    {
+      id: cand.truck.id,
+      driver: cand.truck.driver,
+      truckId: cand.truck.id,
+      plate: cand.truck.plate,
+      status: 'rested',
+      reason: 'Available · Well-rested',
+      lastTripAgo: '14h 30m ago',
+    },
+  ]
+  set({ driverSelection: { shipmentId: s.id, evaluating: true, candidates } })
+  op('Evaluating 5 drivers: 3 unavailable, 1 short rest, 1 well-rested')
+  await sleep(2600, t)
+  set({
+    driverSelection: {
+      shipmentId: s.id,
+      evaluating: false,
+      chosenId: cand.truck.id,
+      candidates: candidates.map((c) => (c.id === cand.truck.id ? { ...c, selected: true } : c)),
+    },
+  })
+  op(`Selected rested driver ${cand.truck.driver} (${cand.truck.id})`)
+  await sleep(2200, t)
 }
 function finishOps() {
   set({ ops: st().ops.map((o) => ({ ...o, done: true })) })
@@ -301,11 +388,13 @@ const RUN: ((t: number) => Promise<void>)[] = [
     await sleep(2800, t)
     const cand = truckCandidates(s, 'NUMILOG')[0] ?? truckCandidates(s)[0]
     if (!cand) throw new Error('No truck available for the inbound mission')
+    await runDriverSelection(s, cand, t)
     assignTruck(s.id, cand.truck.id)
     refs({ inboundTruckId: cand.truck.id })
     ctx({ shipmentId: s.id, truckId: cand.truck.id })
     op(`${cand.truck.id} assigned, driver ${cand.truck.driver}, plate ${cand.truck.plate}`)
-    await sleep(3000, t)
+    await sleep(2400, t)
+    set({ driverSelection: undefined })
     view('map')
     op('Truck positioning and loading at the port')
     speed(600)
@@ -405,13 +494,15 @@ const RUN: ((t: number) => Promise<void>)[] = [
     await sleep(3400, t)
     const cand = truckCandidates(s, 'NUMILOG')[0] ?? truckCandidates(s)[0]
     if (!cand) throw new Error('No truck available for the distribution mission')
+    await runDriverSelection(s, cand, t)
     assignTruck(s.id, cand.truck.id)
     refs({ salesTruckId: cand.truck.id })
     ctx({ shipmentId: s.id, truckId: cand.truck.id, orderId: id })
     op(`NUMILOG ${cand.truck.id} assigned, driver ${cand.truck.driver}`)
-    await sleep(2800, t)
+    await sleep(2200, t)
     op('Mission validated')
-    await sleep(1800, t)
+    await sleep(1600, t)
+    set({ driverSelection: undefined })
   },
   // 09 GPS
   async (t) => {

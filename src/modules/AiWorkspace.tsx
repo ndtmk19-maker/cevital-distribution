@@ -68,6 +68,7 @@ export function AiWorkspace() {
   const host = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const ttsCacheRef = useRef<Map<string, Blob>>(new Map())
   const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(null)
   const speakingRef = useRef(false)
   const [listening, setListening] = useState(false)
@@ -340,66 +341,124 @@ export function AiWorkspace() {
     }
   }
 
+  const speakWithBrowserFallback = (text: string) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel()
+        const utter = new SpeechSynthesisUtterance(text.trim())
+        utter.lang = lang === 'ar' ? 'ar-SA' : lang === 'fr' ? 'fr-FR' : 'en-US'
+        utter.onstart = () => {
+          speakingRef.current = true
+          setAvatar('talk')
+        }
+        utter.onend = () => {
+          speakingRef.current = false
+          if (avatarRef.current.mode === 'talk') setAvatar('idle')
+        }
+        utter.onerror = () => {
+          speakingRef.current = false
+          talkWithoutVoice(text)
+        }
+        window.speechSynthesis.speak(utter)
+        return
+      } catch {
+        // fall through
+      }
+    }
+    talkWithoutVoice(text)
+  }
+
+  const playAudioBlob = async (blob: Blob, text: string) => {
+    const url = URL.createObjectURL(blob)
+    const audio = new Audio(url)
+    audioRef.current = audio
+    const ctx = audioCtxRef.current
+    if (ctx && analyserRef.current) {
+      await ctx.resume().catch(() => {})
+      // Only route through the analyser when the context can actually play.
+      if (ctx.state === 'running') ctx.createMediaElementSource(audio).connect(analyserRef.current)
+    }
+    const finish = () => {
+      speakingRef.current = false
+      URL.revokeObjectURL(url)
+      if (avatarRef.current.mode === 'talk') setAvatar('idle')
+    }
+    audio.onended = finish
+    audio.onerror = finish
+    audio.onplaying = () => {
+      speakingRef.current = true
+      setAvatar('talk')
+    }
+    await audio.play().catch(() => {
+      speakingRef.current = false
+      speakWithBrowserFallback(text)
+    })
+  }
+
   const speak = async (text: string) => {
     if (!voiceOn || !text.trim()) return
     audioRef.current?.pause()
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
     speakingRef.current = false
 
-    const eKey = elevenKey.trim() || (import.meta.env.VITE_ELEVENLABS_API_KEY as string | undefined)?.trim() || ''
+    const trimmed = text.trim()
     const voiceId = (import.meta.env.VITE_ELEVENLABS_VOICE_ID as string | undefined)?.trim() || DEFAULT_VOICE_ID
+    const cacheKey = `${voiceId}:${trimmed}`
+    const cached = ttsCacheRef.current.get(cacheKey)
+    if (cached) {
+      await playAudioBlob(cached, trimmed)
+      return
+    }
+
+    const rawClientKeys = [
+      elevenKey.trim(),
+      (import.meta.env.VITE_ELEVENLABS_API_KEYS as string | undefined)?.trim() || '',
+      (import.meta.env.VITE_ELEVENLABS_API_KEY as string | undefined)?.trim() || '',
+    ].join(',')
+    const clientKeys = Array.from(new Set(rawClientKeys.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean)))
 
     try {
-      const res = eKey
-        ? await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+      let res: Response | null = null
+      if (clientKeys.length > 0) {
+        for (const k of clientKeys) {
+          res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
             method: 'POST',
-            headers: { 'xi-api-key': eKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+            headers: { 'xi-api-key': k, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
             body: JSON.stringify({
-              text: text.trim(),
+              text: trimmed,
               model_id: 'eleven_multilingual_v2',
               voice_settings: { stability: 0.65, similarity_boost: 0.85 },
             }),
           })
-        : await fetch('/api/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text.trim(), voiceId }),
-          })
+          if (res.ok || ![401, 402, 403, 429].includes(res.status)) break
+        }
+      } else {
+        res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: trimmed, voiceId }),
+        })
+      }
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        const detail = err?.detail?.message || err?.error || `TTS HTTP ${res.status}`
-        useApp.getState().toast(`Voice error: ${detail}`, 'warning')
-        talkWithoutVoice(text)
+      if (!res || !res.ok) {
+        const err = res ? await res.json().catch(() => ({})) : {}
+        const detail = err?.detail?.message || err?.error || `TTS HTTP ${res?.status ?? 500}`
+        useApp.getState().toast(`Voice fallback: ${detail}`, 'warning')
+        speakWithBrowserFallback(trimmed)
         return
       }
       const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const audio = new Audio(url)
-      audioRef.current = audio
-      const ctx = audioCtxRef.current
-      if (ctx && analyserRef.current) {
-        await ctx.resume().catch(() => {})
-        // Only route through the analyser when the context can actually play.
-        if (ctx.state === 'running') ctx.createMediaElementSource(audio).connect(analyserRef.current)
+      if (ttsCacheRef.current.size >= 40) {
+        const firstKey = ttsCacheRef.current.keys().next().value
+        if (firstKey) ttsCacheRef.current.delete(firstKey)
       }
-      const finish = () => {
-        speakingRef.current = false
-        URL.revokeObjectURL(url)
-        if (avatarRef.current.mode === 'talk') setAvatar('idle')
-      }
-      audio.onended = finish
-      audio.onerror = finish
-      audio.onplaying = () => {
-        speakingRef.current = true
-        setAvatar('talk')
-      }
-      await audio.play().catch(() => {
-        speakingRef.current = false
-        talkWithoutVoice(text)
-      })
+      ttsCacheRef.current.set(cacheKey, blob)
+      await playAudioBlob(blob, trimmed)
     } catch {
       speakingRef.current = false
-      talkWithoutVoice(text)
+      speakWithBrowserFallback(trimmed)
     }
   }
 

@@ -1,4 +1,4 @@
-import { Key, PaperPlaneTilt, Robot, Sparkle, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
+import { Key, Microphone, MicrophoneSlash, PaperPlaneTilt, Robot, Sparkle, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -68,7 +68,9 @@ export function AiWorkspace() {
   const host = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(null)
   const speakingRef = useRef(false)
+  const [listening, setListening] = useState(false)
   const avatarRef = useRef<{ mode: AvatarMode; since: number; until: number }>({
     mode: 'idle',
     since: performance.now(),
@@ -133,6 +135,7 @@ export function AiWorkspace() {
 
   useEffect(() => {
     return () => {
+      recognitionRef.current?.abort()
       audioRef.current?.pause()
       speakingRef.current = false
       void audioCtxRef.current?.close().catch(() => {})
@@ -400,6 +403,89 @@ export function AiWorkspace() {
     }
   }
 
+  const sendRef = useRef<(raw: string) => Promise<void>>(async () => {})
+
+  function toggleVoiceInput() {
+    if (listening) {
+      recognitionRef.current?.stop()
+      setListening(false)
+      return
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string
+        interimResults: boolean
+        continuous: boolean
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null
+        onerror: ((e: { error?: string }) => void) | null
+        onend: (() => void) | null
+        start: () => void
+        stop: () => void
+        abort: () => void
+      }
+      webkitSpeechRecognition?: new () => {
+        lang: string
+        interimResults: boolean
+        continuous: boolean
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null
+        onerror: ((e: { error?: string }) => void) | null
+        onend: (() => void) | null
+        start: () => void
+        stop: () => void
+        abort: () => void
+      }
+    }
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition
+    if (!SpeechRec) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          text:
+            lang === 'ar'
+              ? 'متصفحك الحالي لا يدعم الإدخال الصوتي المباشر، جرب Chrome أو Edge.'
+              : 'Voice input is not supported in this browser. Try Chrome or Edge.',
+        },
+      ])
+      return
+    }
+
+    audioRef.current?.pause()
+    speakingRef.current = false
+    const rec = new SpeechRec()
+    rec.lang = lang === 'ar' ? 'ar-SA' : lang === 'fr' ? 'fr-FR' : 'en-US'
+    rec.interimResults = true
+    rec.continuous = false
+    recognitionRef.current = rec
+
+    let finalText = ''
+    rec.onresult = (e) => {
+      let interim = ''
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i]
+        const text = res[0]?.transcript || ''
+        if (res.isFinal) finalText += text
+        else interim += text
+      }
+      setInput((finalText + interim).trim())
+    }
+    rec.onerror = () => {
+      setListening(false)
+    }
+    rec.onend = () => {
+      setListening(false)
+      const toSend = finalText.trim()
+      if (toSend) void sendRef.current(toSend)
+    }
+
+    try {
+      setListening(true)
+      rec.start()
+    } catch {
+      setListening(false)
+    }
+  }
+
   const send = async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || busy) return
@@ -465,6 +551,8 @@ export function AiWorkspace() {
       setBusy(false)
     }
   }
+
+  sendRef.current = send
 
   return (
     <div className="pointer-events-auto scroll-thin grid h-full min-h-0 gap-3 overflow-y-auto rounded-2xl border border-white/5 bg-surface-1 p-3 lg:grid-cols-[minmax(0,1fr)_26rem] lg:overflow-hidden lg:p-4">
@@ -616,9 +704,17 @@ export function AiWorkspace() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={busy}
-              placeholder="Ask about orders, trucks, warehouses…"
+              placeholder={listening ? 'Listening…' : 'Ask about orders, trucks, warehouses…'}
               className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-2 px-3 text-sm text-fg placeholder:text-faint disabled:opacity-50"
             />
+            <IconButton
+              label={listening ? 'Stop listening' : 'Voice input'}
+              active={listening}
+              onClick={toggleVoiceInput}
+              className={listening ? 'animate-pulse border-accent/60 bg-accent/20 text-accent' : ''}
+            >
+              {listening ? <MicrophoneSlash size={16} /> : <Microphone size={16} />}
+            </IconButton>
             <Button type="submit" size="sm" variant="primary" aria-label="Send" disabled={busy}>
               <PaperPlaneTilt size={16} />
             </Button>

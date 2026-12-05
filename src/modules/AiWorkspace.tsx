@@ -43,7 +43,7 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'CRITICAL: Respond in clear, natural Modern Standard Arabic (العربية الفصحى الواضحة بدون تشكيل). Write numbers in clear Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نظام التخطيط، المستودعات، النقل), and use plain text only (no Markdown like ** or *).'
+      ? 'CRITICAL: Respond in clear, natural Modern Standard Arabic WITH FULL AND ACCURATE TASHKEEL / DIACRITICS (العربية الفصحى الواضحة بالتشكيل الكامل والدقيق على جميع الكلمات مثل الفتحة والضمة والكسرة والسكون والشدة والتنوين لضمان النطق الصوتي السليم). Write numbers in clear diacritized Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نِظامِ التَّخْطيط، المُسْتَوْدَعات، النَّقْل), and use plain text only (no Markdown like ** or *).'
       : lang === 'fr'
         ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
         : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
@@ -558,7 +558,7 @@ export function AiWorkspace() {
 
     if (/^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم)[\s!.,؟?]*$/u.test(trimmed)) {
       const reply =
-        'أهلا بك في محاكي سيفيتال للتوزيع. أنا مساعدك الرقمي جلول لمتابعة عمليات المجمع ولوجستيات نوميلوغ وسلسلة التموين. ويمكنني إطلاعك على حالة المستودعات والشاحنات وحركة الطلبيات حاليا. كيف يمكنني مساعدتك اليوم؟'
+        'أَهْلاً بِكَ فِي مُحاكِي سِيفيتال لِلتَّوْزيع. أَنا مُساعِدُكَ الرَّقْمِيُّ جَلُّول لِمُتابَعَةِ عَمَلِيّاتِ المُجَمَّعِ وَلُوجِسْتِيّاتِ نوميلوغ وَسِلْسِلَةِ التَّمْوين. وَيُمْكِنُنِي إِطْلاعُكَ عَلى حالَةِ المُسْتَوْدَعاتِ وَالشّاحِناتِ وَحَرَكَةِ الطَّلَبِيّاتِ حالِيّاً. كَيْفَ يُمْكِنُنِي مُساعَدَتُكَ اليَوْم؟'
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
       if (voiceOn) void speak(reply)
       else talkWithoutVoice(reply)

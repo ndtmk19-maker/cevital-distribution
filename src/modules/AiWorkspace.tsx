@@ -10,6 +10,7 @@ import { erpKpis, siteKpis, tmsKpis } from '../ops/selectors'
 import { formatClock } from '../sim/engine'
 import { useApp } from '../store'
 import { Button, IconButton } from '../components/ui'
+import { SidRig, type AvatarMode } from './ai/sidRig'
 
 interface Message {
   role: 'assistant' | 'user'
@@ -68,7 +69,40 @@ export function AiWorkspace() {
   const chatEnd = useRef<HTMLDivElement>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const speakingRef = useRef(false)
-  const reactionUntil = useRef<number>(performance.now() + 2200)
+  const avatarRef = useRef<{ mode: AvatarMode; since: number; until: number }>({
+    mode: 'idle',
+    since: performance.now(),
+    until: 0,
+  })
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>('idle')
+
+  const setAvatar = (mode: AvatarMode, durationMs = 0) => {
+    const now = performance.now()
+    avatarRef.current = { mode, since: now, until: durationMs > 0 ? now + durationMs : 0 }
+    setAvatarMode(mode)
+  }
+
+  // Talking without audio: estimate the duration from the reply length.
+  const talkWithoutVoice = (text: string) => {
+    setAvatar('talk', Math.min(12000, Math.max(2500, text.length * 55)))
+  }
+
+  // Created during a user gesture so the browser allows audio analysis for lip sync.
+  const ensureAudioContext = () => {
+    if (audioCtxRef.current) return
+    try {
+      const ctx = new AudioContext()
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 512
+      analyser.connect(ctx.destination)
+      audioCtxRef.current = ctx
+      analyserRef.current = analyser
+    } catch {
+      // Lip sync falls back to a procedural rhythm.
+    }
+  }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [input, setInput] = useState('')
@@ -101,6 +135,7 @@ export function AiWorkspace() {
     return () => {
       audioRef.current?.pause()
       speakingRef.current = false
+      void audioCtxRef.current?.close().catch(() => {})
     }
   }, [])
 
@@ -125,8 +160,9 @@ export function AiWorkspace() {
     container.appendChild(renderer.domElement)
     const scene = new THREE.Scene()
 
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100)
-    camera.position.set(0, 1.3, 3.6)
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
+    // Frame the upper body so facial expressions read clearly.
+    camera.position.set(0, 0.72, 2.25)
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
@@ -158,9 +194,39 @@ export function AiWorkspace() {
     const ro = new ResizeObserver(resize)
     ro.observe(container)
 
+    // The character follows the pointer with its eyes and head.
+    const onPointerMove = (e: PointerEvent) => {
+      const r = container.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height * 0.3 // roughly the face
+      rig?.setPointer((e.clientX - cx) / (r.width * 0.5), -(e.clientY - cy) / (r.height * 0.5))
+    }
+    // A click (not an orbit drag) on the character makes it react.
+    let downAt: { x: number; y: number } | null = null
+    const onPointerDown = (e: PointerEvent) => {
+      downAt = { x: e.clientX, y: e.clientY }
+    }
+    const onPointerUp = (e: PointerEvent) => {
+      if (!downAt || !modelGroup || !rig) return
+      const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y)
+      downAt = null
+      if (moved > 5) return
+      const r = renderer.domElement.getBoundingClientRect()
+      const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+      const ray = new THREE.Raycaster()
+      ray.setFromCamera(ndc, camera)
+      if (ray.ray.intersectsBox(new THREE.Box3().setFromObject(modelGroup))) rig.poke()
+    }
+    window.addEventListener('pointermove', onPointerMove)
+    renderer.domElement.addEventListener('pointerdown', onPointerDown)
+    renderer.domElement.addEventListener('pointerup', onPointerUp)
+
     let modelGroup: THREE.Object3D | null = null
     let mixer: THREE.AnimationMixer | null = null
+    let rig: SidRig | null = null
+    let footY = 0
     let disposed = false
+    const levelBuf = new Uint8Array(512)
 
     const loader = new GLTFLoader()
     loader.load(
@@ -176,6 +242,13 @@ export function AiWorkspace() {
         root.scale.setScalar(scale)
         root.position.set(-center.x * scale, -center.y * scale, -center.z * scale)
 
+        root.traverse((obj) => {
+          if (!rig && (obj as THREE.Mesh).isMesh) {
+            rig = new SidRig()
+            rig.attach(obj as THREE.Mesh)
+          }
+        })
+
         const pivot = new THREE.Group()
         pivot.add(root)
         scene.add(pivot)
@@ -186,9 +259,11 @@ export function AiWorkspace() {
           mixer.clipAction(gltf.animations[0]).play()
         }
 
-        controls.target.set(0, 0, 0)
+        footY = -(size.y * scale) / 2
+        controls.target.set(0, 0.45, 0)
         controls.update()
-        reactionUntil.current = performance.now() + 2200
+        // Greet the user when they enter the assistant.
+        setAvatar('greet', 3400)
         setLoading(false)
       },
       undefined,
@@ -206,21 +281,23 @@ export function AiWorkspace() {
       const dt = clock.getDelta()
       const elapsed = clock.elapsedTime
       if (mixer) mixer.update(dt)
-      if (modelGroup) {
-        const now = performance.now()
-        const reactRemaining = Math.max(0, (reactionUntil.current - now) / 2200)
-        const greetPitch = reactRemaining > 0 ? Math.sin(reactRemaining * Math.PI * 3) * 0.14 * reactRemaining : 0
-        const greetRoll = reactRemaining > 0 ? Math.sin(reactRemaining * Math.PI * 2) * 0.08 * reactRemaining : 0
-        const greetBounce = reactRemaining > 0 ? Math.abs(Math.sin(reactRemaining * Math.PI * 2)) * 0.07 * reactRemaining : 0
-        const talkBounce = speakingRef.current ? Math.abs(Math.sin(elapsed * 9)) * 0.025 : 0
-        const talkPitch = speakingRef.current ? Math.sin(elapsed * 7) * 0.04 : 0
-
-        modelGroup.position.y = Math.sin(elapsed * 1.8) * 0.04 + greetBounce + talkBounce
-        modelGroup.rotation.y = Math.sin(elapsed * 0.65) * 0.18
-        modelGroup.rotation.x = Math.sin(elapsed * 1.2) * 0.03 + greetPitch + talkPitch
-        modelGroup.rotation.z = greetRoll
-        const breath = 1 + Math.sin(elapsed * 2.2) * 0.012
-        modelGroup.scale.set(breath, 1 + (1 - breath) * 0.5, breath)
+      const now = performance.now()
+      const state = avatarRef.current
+      if (state.until && now > state.until && !speakingRef.current) setAvatar('idle')
+      const mode = avatarRef.current.mode
+      if (rig) {
+        let voice = -1
+        const analyser = analyserRef.current
+        if (speakingRef.current && analyser && audioCtxRef.current?.state === 'running') {
+          analyser.getByteTimeDomainData(levelBuf)
+          let sum = 0
+          for (let i = 0; i < analyser.fftSize; i++) {
+            const v = (levelBuf[i] - 128) / 128
+            sum += v * v
+          }
+          voice = Math.sqrt(sum / analyser.fftSize)
+        }
+        rig.update(dt, mode, (now - avatarRef.current.since) / 1000, elapsed, voice, modelGroup ?? undefined, footY)
       }
       controls.update()
       renderer.render(scene, camera)
@@ -231,6 +308,9 @@ export function AiWorkspace() {
       disposed = true
       cancelAnimationFrame(raf)
       ro.disconnect()
+      window.removeEventListener('pointermove', onPointerMove)
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown)
+      renderer.domElement.removeEventListener('pointerup', onPointerUp)
       controls.dispose()
       renderer.dispose()
       renderer.domElement.remove()
@@ -286,26 +366,37 @@ export function AiWorkspace() {
         const err = await res.json().catch(() => ({}))
         const detail = err?.detail?.message || err?.error || `TTS HTTP ${res.status}`
         useApp.getState().toast(`Voice error: ${detail}`, 'warning')
+        talkWithoutVoice(text)
         return
       }
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const audio = new Audio(url)
       audioRef.current = audio
-      speakingRef.current = true
-      audio.onended = () => {
-        speakingRef.current = false
-        URL.revokeObjectURL(url)
+      const ctx = audioCtxRef.current
+      if (ctx && analyserRef.current) {
+        await ctx.resume().catch(() => {})
+        // Only route through the analyser when the context can actually play.
+        if (ctx.state === 'running') ctx.createMediaElementSource(audio).connect(analyserRef.current)
       }
-      audio.onerror = () => {
+      const finish = () => {
         speakingRef.current = false
         URL.revokeObjectURL(url)
+        if (avatarRef.current.mode === 'talk') setAvatar('idle')
+      }
+      audio.onended = finish
+      audio.onerror = finish
+      audio.onplaying = () => {
+        speakingRef.current = true
+        setAvatar('talk')
       }
       await audio.play().catch(() => {
         speakingRef.current = false
+        talkWithoutVoice(text)
       })
     } catch {
       speakingRef.current = false
+      talkWithoutVoice(text)
     }
   }
 
@@ -316,7 +407,10 @@ export function AiWorkspace() {
     setMessages(nextHistory)
     setInput('')
     setBusy(true)
-    reactionUntil.current = performance.now() + 1800
+    if (voiceOn) ensureAudioContext()
+    audioRef.current?.pause()
+    speakingRef.current = false
+    setAvatar('think')
 
     const payload = {
       systemInstruction: { parts: [{ text: buildSystemPrompt(lang) }] },
@@ -347,14 +441,15 @@ export function AiWorkspace() {
           ?.map((p: { text?: string }) => p.text || '')
           .join('')
           .trim() || 'No response received.'
-      reactionUntil.current = performance.now() + 1800
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
-      void speak(reply)
+      if (voiceOn) void speak(reply)
+      else talkWithoutVoice(reply)
     } catch (err) {
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: `Gemini connection error: ${(err as Error).message}` },
       ])
+      setAvatar('idle')
     } finally {
       setBusy(false)
     }
@@ -370,7 +465,26 @@ export function AiWorkspace() {
           <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
             <Sparkle size={14} weight="fill" /> AI Assistant
           </div>
-          <p className="text-base font-semibold text-fg md:text-lg">Hello! How can I help you today?</p>
+          {avatarMode === 'think' ? (
+            <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg md:text-lg" aria-live="polite">
+              Let me think
+              <span className="inline-flex gap-1" aria-hidden>
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className="size-1.5 animate-bounce rounded-full bg-accent"
+                    style={{ animationDelay: `${i * 0.15}s` }}
+                  />
+                ))}
+              </span>
+            </p>
+          ) : (
+            <p className="line-clamp-2 text-base font-semibold text-fg md:text-lg">
+              {avatarMode === 'talk' && messages[messages.length - 1]?.role === 'assistant'
+                ? messages[messages.length - 1].text
+                : 'Hello! How can I help you today?'}
+            </p>
+          )}
         </div>
 
         {loading && !error && (
@@ -401,6 +515,7 @@ export function AiWorkspace() {
               if (voiceOn) {
                 audioRef.current?.pause()
                 speakingRef.current = false
+                if (avatarRef.current.mode === 'talk') setAvatar('idle')
               }
               setVoiceOn((v) => !v)
             }}

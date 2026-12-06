@@ -52,6 +52,7 @@ function buildSystemPrompt(lang: string): string {
     'You are Jalloul (جلول), the 3D digital AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
     langRule,
     'Keep answers concise (2 to 4 short sentences), helpful, and grounded in the live simulation metrics below.',
+    'IMPORTANT: Do NOT greet or re-introduce yourself (do NOT say "أهلا أنا جلول" or "مرحبا أنا جلول"). Answer the user directly from the first word.',
     `Live simulation clock: ${formatClock(m.clock)}`,
     `ERP: ${erp.active} active orders, ${erp.completed} delivered, ${erp.total} total, ${erp.inventoryPallets} pallets in stock.`,
     `TMS: ${tms.inTransit} trucks moving, ${tms.available} available, ${tms.pending} shipments pending (sample fleet ${tms.fleet}).`,
@@ -347,6 +348,7 @@ export function AiWorkspace() {
         window.speechSynthesis.cancel()
         const utter = new SpeechSynthesisUtterance(text.trim())
         utter.lang = lang === 'ar' ? 'ar-SA' : lang === 'fr' ? 'fr-FR' : 'en-US'
+        utter.rate = 1.2
         utter.onstart = () => {
           speakingRef.current = true
           setAvatar('talk')
@@ -371,6 +373,7 @@ export function AiWorkspace() {
   const playAudioBlob = async (blob: Blob, text: string) => {
     const url = URL.createObjectURL(blob)
     const audio = new Audio(url)
+    audio.playbackRate = 1.15
     audioRef.current = audio
     const ctx = audioCtxRef.current
     if (ctx && analyserRef.current) {
@@ -430,7 +433,7 @@ export function AiWorkspace() {
               text: trimmed,
               model_id: 'eleven_flash_v2_5',
               language_code: lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en',
-              voice_settings: { stability: 0.6, similarity_boost: 0.85 },
+              voice_settings: { stability: 0.6, similarity_boost: 0.85, speed: 1.18 },
             }),
             signal: AbortSignal.timeout(8000),
           })
@@ -556,7 +559,7 @@ export function AiWorkspace() {
     audioRef.current?.pause()
     speakingRef.current = false
 
-    if (/^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم)[\s!.,؟?]*$/u.test(trimmed)) {
+    if (messages.length <= 1 && /^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم)[\s!.,؟?]*$/u.test(trimmed)) {
       const reply =
         'أَهْلاً بِكَ فِي مُحاكِي سِيفيتال لِلتَّوْزيع. أَنا مُساعِدُكَ الرَّقْمِيُّ جَلُّول لِمُتابَعَةِ عَمَلِيّاتِ المُجَمَّعِ وَلُوجِسْتِيّاتِ نوميلوغ وَسِلْسِلَةِ التَّمْوين. وَيُمْكِنُنِي إِطْلاعُكَ عَلى حالَةِ المُسْتَوْدَعاتِ وَالشّاحِناتِ وَحَرَكَةِ الطَّلَبِيّاتِ حالِيّاً. كَيْفَ يُمْكِنُنِي مُساعَدَتُكَ اليَوْم؟'
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])

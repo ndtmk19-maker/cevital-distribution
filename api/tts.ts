@@ -38,7 +38,7 @@ export default async function handler(req: Request): Promise<Response> {
       text: text.trim(),
       model_id: 'eleven_flash_v2_5',
       ...(lang ? { language_code: lang } : {}),
-      voice_settings: { stability: 0.6, similarity_boost: 0.85 },
+      voice_settings: { stability: 0.6, similarity_boost: 0.85, speed: 1.18 },
     })
 
     let lastStatus = 500

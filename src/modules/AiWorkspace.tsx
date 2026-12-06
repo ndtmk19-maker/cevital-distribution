@@ -43,16 +43,17 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'CRITICAL: Respond in clear, natural Modern Standard Arabic WITH FULL AND ACCURATE TASHKEEL / DIACRITICS (العربية الفصحى الواضحة بالتشكيل الكامل والدقيق على جميع الكلمات مثل الفتحة والضمة والكسرة والسكون والشدة والتنوين لضمان النطق الصوتي السليم). Write numbers in clear diacritized Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نِظامِ التَّخْطيط، المُسْتَوْدَعات، النَّقْل), and use plain text only (no Markdown like ** or *).'
+      ? 'CRITICAL: Respond in warm, witty, playful Algerian Darija (دارجة جزائرية مرحة، ذكية ومفهومة) using plain Arabic text only (no Markdown like ** or *, and no heavy diacritics). Write numbers in clear Arabic words, and avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نظام التخطيط، المستودعات، النقل).'
       : lang === 'fr'
-        ? 'CRITICAL: Respond in clear, friendly French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
-        : 'CRITICAL: Respond in clear, friendly English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
+        ? 'CRITICAL: Respond in warm, witty, playful French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
+        : 'CRITICAL: Respond in warm, witty, playful English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
 
   return [
-    'You are Jalloul (جلول), the 3D digital AI Assistant inside the Cevital Distribution Simulator (an educational digital twin for Cevital, NUMILOG, and UNO logistics in Algeria).',
+    'You are Jalloul (جلول), a smart, cheerful AI machine built specifically for the Cevital Distribution Simulator (Cevital, NUMILOG, and UNO logistics in Algeria).',
+    'Personality: Self-aware that you are a tireless digital machine monitoring trucks, warehouses, and ships 24/7 (no coffee, no sleep, just scanning data!). Be playful, sharp, and helpful — analyze the live numbers and give smart observations or light humor rather than dry reports.',
     langRule,
-    'Keep answers concise (2 to 4 short sentences), helpful, and grounded in the live simulation metrics below.',
-    'IMPORTANT: Do NOT greet or re-introduce yourself (do NOT say "أهلا أنا جلول" or "مرحبا أنا جلول"). Answer the user directly from the first word.',
+    'Keep answers concise (2 to 4 short sentences), natural for voice reading, and grounded in the live simulation metrics below.',
+    'IMPORTANT: Do NOT re-introduce yourself ("أهلا أنا جلول" / "مرحبا أنا جلول") on every message — only answer the user directly from the first word.',
     `Live simulation clock: ${formatClock(m.clock)}`,
     `ERP: ${erp.active} active orders, ${erp.completed} delivered, ${erp.total} total, ${erp.inventoryPallets} pallets in stock.`,
     `TMS: ${tms.inTransit} trucks moving, ${tms.available} available, ${tms.pending} shipments pending (sample fleet ${tms.fleet}).`,
@@ -561,7 +562,7 @@ export function AiWorkspace() {
 
     if (messages.length <= 1 && /^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم)[\s!.,؟?]*$/u.test(trimmed)) {
       const reply =
-        'أَهْلاً بِكَ فِي مُحاكِي سِيفيتال لِلتَّوْزيع. أَنا مُساعِدُكَ الرَّقْمِيُّ جَلُّول لِمُتابَعَةِ عَمَلِيّاتِ المُجَمَّعِ وَلُوجِسْتِيّاتِ نوميلوغ وَسِلْسِلَةِ التَّمْوين. وَيُمْكِنُنِي إِطْلاعُكَ عَلى حالَةِ المُسْتَوْدَعاتِ وَالشّاحِناتِ وَحَرَكَةِ الطَّلَبِيّاتِ حالِيّاً. كَيْفَ يُمْكِنُنِي مُساعَدَتُكَ اليَوْم؟'
+        'يا هلا! أنا جلول، المساعد الرقمي المصمم خصيصا لمتابعة شبكة سيفيتال ونوميلوغ وأونو. راني هنا بلا قهوة بلا تعب نراقب الشاحنات والمخازن والسفن لحظة بلحظة. قولي برك، واش تحب نشوفولك اليوم؟'
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
       if (voiceOn) void speak(reply)
       else talkWithoutVoice(reply)

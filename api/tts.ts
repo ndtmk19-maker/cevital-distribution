@@ -29,15 +29,16 @@ export default async function handler(req: Request): Promise<Response> {
     return new Response(JSON.stringify({ error: 'Missing ELEVENLABS_API_KEY or ELEVENLABS_API_KEYS environment variable' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
   }
   try {
-    const { text, voiceId } = (await req.json()) as { text?: string; voiceId?: string }
+    const { text, voiceId, lang } = (await req.json()) as { text?: string; voiceId?: string; lang?: string }
     if (!text?.trim()) {
       return new Response(JSON.stringify({ error: 'Missing text' }), { status: 400, headers: { 'Content-Type': 'application/json' } })
     }
     const vid = voiceId?.trim() || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID
     const payload = JSON.stringify({
       text: text.trim(),
-      model_id: 'eleven_multilingual_v2',
-      voice_settings: { stability: 0.65, similarity_boost: 0.85 },
+      model_id: 'eleven_flash_v2_5',
+      ...(lang ? { language_code: lang } : {}),
+      voice_settings: { stability: 0.6, similarity_boost: 0.85 },
     })
 
     let lastStatus = 500
@@ -52,6 +53,7 @@ export default async function handler(req: Request): Promise<Response> {
           Accept: 'audio/mpeg',
         },
         body: payload,
+        signal: AbortSignal.timeout(8000),
       })
       if (res.ok) {
         const audio = await res.arrayBuffer()

@@ -19,7 +19,7 @@ interface Message {
 
 const KEY_STORAGE = 'cevital-gemini-key'
 const ELEVEN_STORAGE = 'cevital-elevenlabs-key'
-const MODELS = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
+const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash']
 const DEFAULT_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'
 
 const QUICK_PROMPTS = [
@@ -428,9 +428,11 @@ export function AiWorkspace() {
             headers: { 'xi-api-key': k, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
             body: JSON.stringify({
               text: trimmed,
-              model_id: 'eleven_multilingual_v2',
-              voice_settings: { stability: 0.65, similarity_boost: 0.85 },
+              model_id: 'eleven_flash_v2_5',
+              language_code: lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en',
+              voice_settings: { stability: 0.6, similarity_boost: 0.85 },
             }),
+            signal: AbortSignal.timeout(8000),
           })
           if (res.ok || ![401, 402, 403, 429].includes(res.status)) break
         }
@@ -438,14 +440,12 @@ export function AiWorkspace() {
         res = await fetch('/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: trimmed, voiceId }),
+          body: JSON.stringify({ text: trimmed, voiceId, lang: lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en' }),
+          signal: AbortSignal.timeout(8000),
         })
       }
 
       if (!res || !res.ok) {
-        const err = res ? await res.json().catch(() => ({})) : {}
-        const detail = err?.detail?.message || err?.error || `TTS HTTP ${res?.status ?? 500}`
-        useApp.getState().toast(`Voice fallback: ${detail}`, 'warning')
         speakWithBrowserFallback(trimmed)
         return
       }
@@ -588,6 +588,7 @@ export function AiWorkspace() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(8000),
           })
           data = await res.json().catch(() => ({}))
           if (res.ok || ![404, 429, 500, 503].includes(res.status)) break
@@ -597,6 +598,7 @@ export function AiWorkspace() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(10000),
         })
         data = await res.json().catch(() => ({}))
       }

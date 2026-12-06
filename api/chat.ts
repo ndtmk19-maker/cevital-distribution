@@ -1,6 +1,6 @@
 export const config = { runtime: 'edge' }
 
-const MODELS = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
+const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash']
 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') {
@@ -19,6 +19,7 @@ export default async function handler(req: Request): Promise<Response> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
       })
       lastStatus = res.status
       lastData = await res.text()

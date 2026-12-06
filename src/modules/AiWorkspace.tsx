@@ -19,7 +19,7 @@ interface Message {
 
 const KEY_STORAGE = 'cevital-gemini-key'
 const ELEVEN_STORAGE = 'cevital-elevenlabs-key'
-const MODEL = 'gemini-3.5-flash'
+const MODELS = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
 const DEFAULT_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'
 
 const QUICK_PROMPTS = [
@@ -579,18 +579,31 @@ export function AiWorkspace() {
 
     try {
       const apiKey = customKey.trim() || (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() || ''
-      const url = apiKey
-        ? `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`
-        : '/api/chat'
+      let res: Response | null = null
+      let data: { error?: { message?: string } | string; candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } = {}
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`)
+      if (apiKey) {
+        for (const model of MODELS) {
+          res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          data = await res.json().catch(() => ({}))
+          if (res.ok || ![404, 429, 500, 503].includes(res.status)) break
+        }
+      } else {
+        res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        data = await res.json().catch(() => ({}))
+      }
+
+      if (!res || !res.ok) {
+        const msg = typeof data?.error === 'string' ? data.error : data?.error?.message
+        throw new Error(msg || `HTTP ${res?.status ?? 500}`)
       }
       const reply =
         data?.candidates?.[0]?.content?.parts

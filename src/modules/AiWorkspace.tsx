@@ -18,9 +18,36 @@ interface Message {
 }
 
 const KEY_STORAGE = 'cevital-gemini-key'
-const ELEVEN_STORAGE = 'cevital-elevenlabs-key'
 const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash']
-const DEFAULT_VOICE_ID = 'pNInz6obpgDQGcFmaJgB'
+const TTS_MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-3.1-flash-tts-preview']
+const GEMINI_VOICE = 'Charon'
+
+function pcm16ToWavBlob(b64: string, mimeType = ''): Blob {
+  const rateMatch = /rate=(\d+)/.exec(mimeType)
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000
+  const bin = atob(b64)
+  const pcm = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) pcm[i] = bin.charCodeAt(i)
+  const header = new ArrayBuffer(44)
+  const view = new DataView(header)
+  const w = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i))
+  }
+  w(0, 'RIFF')
+  view.setUint32(4, 36 + pcm.byteLength, true)
+  w(8, 'WAVE')
+  w(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  w(36, 'data')
+  view.setUint32(40, pcm.byteLength, true)
+  return new Blob([header, pcm], { type: 'audio/wav' })
+}
 
 const QUICK_PROMPTS = [
   { id: 'orders', label: 'Active orders' },
@@ -117,13 +144,6 @@ export function AiWorkspace() {
   const [customKey, setCustomKey] = useState(() => {
     try {
       return localStorage.getItem(KEY_STORAGE) ?? ''
-    } catch {
-      return ''
-    }
-  })
-  const [elevenKey, setElevenKey] = useState(() => {
-    try {
-      return localStorage.getItem(ELEVEN_STORAGE) ?? ''
     } catch {
       return ''
     }
@@ -333,16 +353,6 @@ export function AiWorkspace() {
     }
   }
 
-  const saveElevenKey = (val: string) => {
-    setElevenKey(val)
-    try {
-      if (val.trim()) localStorage.setItem(ELEVEN_STORAGE, val.trim())
-      else localStorage.removeItem(ELEVEN_STORAGE)
-    } catch {
-      // ignore
-    }
-  }
-
   const speakWithBrowserFallback = (text: string) => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -408,52 +418,64 @@ export function AiWorkspace() {
     speakingRef.current = false
 
     const trimmed = text.trim()
-    const voiceId = (import.meta.env.VITE_ELEVENLABS_VOICE_ID as string | undefined)?.trim() || DEFAULT_VOICE_ID
-    const cacheKey = `${voiceId}:${trimmed}`
+    const cacheKey = `${lang}:${trimmed}`
     const cached = ttsCacheRef.current.get(cacheKey)
     if (cached) {
       await playAudioBlob(cached, trimmed)
       return
     }
 
-    const rawClientKeys = [
-      elevenKey.trim(),
-      (import.meta.env.VITE_ELEVENLABS_API_KEYS as string | undefined)?.trim() || '',
-      (import.meta.env.VITE_ELEVENLABS_API_KEY as string | undefined)?.trim() || '',
-    ].join(',')
-    const clientKeys = Array.from(new Set(rawClientKeys.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean)))
+    const apiKey = customKey.trim() || (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() || ''
+    const stylePrefix =
+      lang === 'ar'
+        ? 'Say cheerfully and clearly in Arabic: '
+        : lang === 'fr'
+          ? 'Say cheerfully and clearly in French: '
+          : 'Say cheerfully and clearly: '
 
     try {
-      let res: Response | null = null
-      if (clientKeys.length > 0) {
-        for (const k of clientKeys) {
-          res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+      let blob: Blob | null = null
+      if (apiKey) {
+        const body = JSON.stringify({
+          contents: [{ parts: [{ text: `${stylePrefix}${trimmed}` }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } },
+          },
+        })
+        for (const model of TTS_MODELS) {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
             method: 'POST',
-            headers: { 'xi-api-key': k, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-            body: JSON.stringify({
-              text: trimmed,
-              model_id: 'eleven_flash_v2_5',
-              language_code: lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en',
-              voice_settings: { stability: 0.6, similarity_boost: 0.85, speed: 1.18 },
-            }),
-            signal: AbortSignal.timeout(8000),
+            headers: { 'Content-Type': 'application/json' },
+            body,
+            signal: AbortSignal.timeout(12000),
           })
-          if (res.ok || ![401, 402, 403, 429].includes(res.status)) break
+          if (res.ok) {
+            const data = (await res.json()) as {
+              candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } }>
+            }
+            const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData
+            if (inline?.data) {
+              blob = pcm16ToWavBlob(inline.data, inline.mimeType)
+              break
+            }
+          }
+          if (![404, 429, 500, 503].includes(res.status)) break
         }
       } else {
-        res = await fetch('/api/tts', {
+        const res = await fetch('/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: trimmed, voiceId, lang: lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en' }),
-          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({ text: trimmed, lang: lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en' }),
+          signal: AbortSignal.timeout(12000),
         })
+        if (res.ok) blob = await res.blob()
       }
 
-      if (!res || !res.ok) {
+      if (!blob) {
         speakWithBrowserFallback(trimmed)
         return
       }
-      const blob = await res.blob()
       if (ttsCacheRef.current.size >= 40) {
         const firstKey = ttsCacheRef.current.keys().next().value
         if (firstKey) ttsCacheRef.current.delete(firstKey)
@@ -713,16 +735,6 @@ export function AiWorkspace() {
                 value={customKey}
                 onChange={(e) => saveKey(e.target.value)}
                 placeholder="Paste Gemini API key…"
-                className="h-8 w-full rounded-lg border border-white/10 bg-surface-2 px-2.5 text-xs text-fg placeholder:text-faint"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-muted">ElevenLabs API Key (optional override)</label>
-              <input
-                type="password"
-                value={elevenKey}
-                onChange={(e) => saveElevenKey(e.target.value)}
-                placeholder="Paste ElevenLabs API key…"
                 className="h-8 w-full rounded-lg border border-white/10 bg-surface-2 px-2.5 text-xs text-fg placeholder:text-faint"
               />
             </div>

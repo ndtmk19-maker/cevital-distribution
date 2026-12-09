@@ -43,7 +43,7 @@ function buildSystemPrompt(lang: string): string {
 
   const langRule =
     lang === 'ar'
-      ? 'CRITICAL: Respond in warm, witty, playful Algerian Darija (دارجة جزائرية مرحة، ذكية ومفهومة) using plain Arabic text only (no Markdown like ** or *, and no heavy diacritics). Write numbers in clear Arabic words, and avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نظام التخطيط، المستودعات، النقل).'
+      ? 'CRITICAL: Respond in warm, witty, playful Algerian Darija WITH ACCURATE ARABIC TASHKEEL / DIACRITICS (دارجة جزائرية مرحة وذكية بالتشكيل الصحيح والدقيق على الكلمات مثل الفتحة والضمة والكسرة والسكون والشدة حتى ينطقها الصوت بشكل سليم، مثلاً: رَانِي، بَرْك، وَاشْ، كَايَنْ، شْحَالْ). Write numbers in clear diacritized Arabic words, avoid Latin acronyms like ERP/WMS/TMS inside Arabic sentences (use نِظامِ التَّخْطيط، المُسْتَوْدَعات، النَّقْل), and use plain text only (no Markdown like ** or *).'
       : lang === 'fr'
         ? 'CRITICAL: Respond in warm, witty, playful French using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
         : 'CRITICAL: Respond in warm, witty, playful English using plain text only (no Markdown like ** or *), suitable for natural voice reading.'
@@ -562,7 +562,7 @@ export function AiWorkspace() {
 
     if (messages.length <= 1 && /^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم)[\s!.,؟?]*$/u.test(trimmed)) {
       const reply =
-        'يا هلا! أنا جلول، المساعد الرقمي المصمم خصيصا لمتابعة شبكة سيفيتال ونوميلوغ وأونو. راني هنا بلا قهوة بلا تعب نراقب الشاحنات والمخازن والسفن لحظة بلحظة. قولي برك، واش تحب نشوفولك اليوم؟'
+        'يَا هَلَا! أَنَا جَلُّول، الْمُسَاعِدُ الرَّقْمِيُّ الْمُصَمَّمُ خِصِّيصاً لِمُتَابَعَةِ شَبَكَةِ سِيفِيتَال وَنُومِيلُوغ وَأُونُو. رَانِي هْنَا بْلَا قَهْوَة بْلَا تْعَب نْرَاقَبْ الشَّاحِنَاتْ وَالْمَخَازِنْ وَالسُّفُنْ لَحْظَة بْلَحْظَة. قُولِّي بَرْك، وَاشْ تْحَبْ نْشُوفُولَكْ الْيَوْمْ؟'
       setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
       if (voiceOn) void speak(reply)
       else talkWithoutVoice(reply)
